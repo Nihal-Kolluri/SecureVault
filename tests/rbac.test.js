@@ -106,6 +106,18 @@ test('RBAC: admin user can list users and update roles', async () => {
   const db = getDatabase();
   const updatedRow = db.prepare('SELECT role FROM users WHERE id = ?').get(targetUser.id);
   assert.equal(updatedRow.role, 'manager');
+
+  // 3. Stats endpoint
+  const statsRes = await request(app)
+    .get('/api/admin/stats')
+    .set('Authorization', `Bearer ${adminToken}`);
+
+  assert.equal(statsRes.status, 200);
+  assert.equal(statsRes.body.users.total, 2);
+  assert.equal(statsRes.body.users.admins, 1);
+  assert.equal(statsRes.body.users.managers, 1);
+  assert.equal(statsRes.body.crypto.algorithm, 'AES-256-GCM');
+  assert.ok(statsRes.body.crypto.activeKekVersion);
 });
 
 /* -------------------------------------------------------------------------- */

@@ -1,3 +1,6 @@
 #!/usr/bin/env sh
 # Run pre-commit secret scan
+if ! command -v node >/dev/null 2>&1; then
+  export PATH="$PATH:/c/Users/nihal/AppData/Local/OpenAI/Codex/runtimes/cua_node/2b841c3d44b123ec/bin"
+fi
 node scripts/secret-scan.js

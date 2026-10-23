@@ -13,7 +13,7 @@ SecureVault is an encrypted digital vault application designed with robust secur
 | **Phase 4** | Encryption & Vault | `phase-4-encryption-vault` | ✅ Completed | `v0.4.0` |
 | **Phase 5** | Encrypted Files & MinIO Storage | `phase-5-files` | ✅ Completed | `v0.5.0` |
 | **Phase 6** | Sessions & Hash-Chained Audit Trail | `phase-6-sessions-audit` | ✅ Completed | `v0.6.0` |
-| **Phase 7** | End-to-End Integration & API | `phase-7-e2e-api` | ⏳ Pending | - |
+| **Phase 7** | Dashboard, Admin & Full Polish | `phase-7-dashboard-admin-polish` | ✅ Completed | `v0.7.0` |
 | **Phase 8** | Deployment & Infrastructure | `phase-8-infra` | ⏳ Pending | - |
 | **Phase 9** | Red Team Vulnerability Assessment | `vulnerable` (isolated) | ⏳ Pending | - |
 | **Phase 10** | Blue Team Hardening & Verification | `phase-10-hardening` | ⏳ Pending | - |

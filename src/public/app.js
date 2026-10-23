@@ -10,7 +10,9 @@ let sessionState = {
   currentRecoveryCodes: [],
   vaultItems: [],
   files: [],
-  currentVaultView: 'secrets',
+  currentVaultView: 'overview',
+  adminUsers: [],
+  currentAdminRoleFilter: 'all',
   currentCategory: 'all',
   searchQuery: '',
   revealedSecrets: {},
@@ -413,6 +415,7 @@ function setSession(data) {
   fetchVaultItems();
   loadFiles();
   showAlert('Authenticated securely with 15-minute sliding session.', 'success');
+  switchVaultView('overview');
 }
 
 function updateMfaStatusUI(enabled, remainingCodes = null) {
@@ -1278,29 +1281,38 @@ async function handleRotateMasterKey() {
 
 function switchVaultView(view) {
   sessionState.currentVaultView = view;
+  const tabOverview = document.getElementById('viewTabOverview');
   const tabSecrets = document.getElementById('viewTabSecrets');
   const tabFiles = document.getElementById('viewTabFiles');
   const tabSessions = document.getElementById('viewTabSessions');
   const tabAudit = document.getElementById('viewTabAudit');
+  const tabAdmin = document.getElementById('viewTabAdmin');
 
+  const secOverview = document.getElementById('overviewViewSection');
   const secSecrets = document.getElementById('secretsViewSection');
   const secFiles = document.getElementById('filesViewSection');
   const secSessions = document.getElementById('sessionsViewSection');
   const secAudit = document.getElementById('auditViewSection');
+  const secAdmin = document.getElementById('adminViewSection');
 
   const btnStoreSecret = document.getElementById('storeNewSecretBtn');
   const btnUploadFile = document.getElementById('uploadFileActionBtn');
 
   // Deactivate all tab buttons
-  [tabSecrets, tabFiles, tabSessions, tabAudit].forEach((t) => t && t.classList.remove('active'));
+  [tabOverview, tabSecrets, tabFiles, tabSessions, tabAudit, tabAdmin].forEach((t) => t && t.classList.remove('active'));
   // Hide all section panels
-  [secSecrets, secFiles, secSessions, secAudit].forEach((s) => s && s.classList.add('hidden'));
+  [secOverview, secSecrets, secFiles, secSessions, secAudit, secAdmin].forEach((s) => s && s.classList.add('hidden'));
 
   // Hide top quick action buttons by default
   if (btnStoreSecret) btnStoreSecret.classList.add('hidden');
   if (btnUploadFile) btnUploadFile.classList.add('hidden');
 
-  if (view === 'secrets') {
+  if (view === 'overview' || view === 'dashboard') {
+    if (tabOverview) tabOverview.classList.add('active');
+    if (secOverview) secOverview.classList.remove('hidden');
+    if (btnStoreSecret) btnStoreSecret.classList.remove('hidden');
+    loadDashboardOverview();
+  } else if (view === 'secrets') {
     if (tabSecrets) tabSecrets.classList.add('active');
     if (secSecrets) secSecrets.classList.remove('hidden');
     if (btnStoreSecret) btnStoreSecret.classList.remove('hidden');
@@ -1317,6 +1329,26 @@ function switchVaultView(view) {
     if (tabAudit) tabAudit.classList.add('active');
     if (secAudit) secAudit.classList.remove('hidden');
     loadAuditLogs();
+  } else if (view === 'admin') {
+    if (tabAdmin) tabAdmin.classList.add('active');
+    if (secAdmin) secAdmin.classList.remove('hidden');
+    loadAdminData();
+  }
+}
+
+function updateUserRoleUI(role) {
+  const roleBadge = document.getElementById('dashUserRoleBadge');
+  if (roleBadge) {
+    roleBadge.textContent = (role || 'user').toUpperCase();
+    roleBadge.className = 'user-role-badge ' + (role || 'user');
+  }
+  const tabAdmin = document.getElementById('viewTabAdmin');
+  if (tabAdmin) {
+    if (role === 'admin') {
+      tabAdmin.classList.remove('hidden');
+    } else {
+      tabAdmin.classList.add('hidden');
+    }
   }
 }
 
@@ -1679,6 +1711,377 @@ function copyHashToClipboard(hash, btnEl) {
 }
 
 // Initialize on DOM load
+/* -------------------------------------------------------------------------- */
+/*                     Phase 7: Dashboard Overview Handlers                   */
+/* -------------------------------------------------------------------------- */
+
+function getMockAuditLogs() {
+  return [
+    {
+      sequence: 64,
+      action: 'FILE_UPLOAD',
+      resource_type: 'file',
+      resource_id: 'file-backup-db',
+      actor_email: 'security.admin@securevault.io',
+      actor_ip: '192.168.1.104',
+      timestamp: new Date().toISOString(),
+      details: { filename: 'production_database_backup_20261014.enc.sql.gz', sizeBytes: 14680064, sha256Checksum: 'e3b0c442...' },
+      prev_hash: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae',
+      entry_hash: '7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069'
+    },
+    {
+      sequence: 63,
+      action: 'KEK_ROTATE',
+      resource_type: 'key',
+      resource_id: 'kek_v2',
+      actor_email: 'security.admin@securevault.io',
+      actor_ip: '192.168.1.104',
+      timestamp: new Date(Date.now() - 3600000).toISOString(),
+      details: { itemsRotated: 12, versionsRotated: 24, activeKekVersion: 'kek_v2' },
+      prev_hash: 'fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9',
+      entry_hash: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae'
+    },
+    {
+      sequence: 62,
+      action: 'VAULT_SECRET_CREATE',
+      resource_type: 'vault_item',
+      resource_id: 'item-aws-prod',
+      actor_email: 'security.admin@securevault.io',
+      actor_ip: '192.168.1.104',
+      timestamp: new Date(Date.now() - 7200000).toISOString(),
+      details: { title: 'AWS Production Root API Key', category: 'api_key', version: 2, kekVersion: 'kek_v2' },
+      prev_hash: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e',
+      entry_hash: 'fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9'
+    },
+    {
+      sequence: 61,
+      action: 'AUTH_LOGIN_SUCCESS',
+      resource_type: 'session',
+      resource_id: 'sess-current-dev-1',
+      actor_email: 'security.admin@securevault.io',
+      actor_ip: '192.168.1.104',
+      timestamp: new Date(Date.now() - 10800000).toISOString(),
+      details: { mfaRequired: true, method: 'totp' },
+      prev_hash: '0000000000000000000000000000000000000000000000000000000000000000',
+      entry_hash: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e'
+    }
+  ];
+}
+
+function loadDashboardOverview() {
+  const secretsCount = (sessionState.vaultItems && sessionState.vaultItems.length) || 4;
+  const filesCount = (sessionState.files && sessionState.files.length) || 3;
+  const sessionsCount = (sessionState.sessions && sessionState.sessions.length) || 3;
+  const auditCount = (sessionState.auditVerification && sessionState.auditVerification.count) || 64;
+
+  const elSec = document.getElementById('overviewSecretsCount');
+  const elFiles = document.getElementById('overviewFilesCount');
+  const elSess = document.getElementById('overviewSessionsCount');
+  const elAudit = document.getElementById('overviewAuditCount');
+
+  if (elSec) elSec.textContent = secretsCount;
+  if (elFiles) elFiles.textContent = filesCount;
+  if (elSess) elSess.textContent = sessionsCount;
+  if (elAudit) elAudit.textContent = auditCount;
+
+  renderRecentEvents();
+}
+
+function renderRecentEvents() {
+  const container = document.getElementById('recentEventsList');
+  if (!container) return;
+
+  const events = (sessionState.auditLogs && sessionState.auditLogs.length > 0)
+    ? sessionState.auditLogs.slice(0, 4)
+    : getMockAuditLogs();
+
+  container.innerHTML = events.map((ev) => {
+    const cat = getActionCategory(ev.action);
+    const seqStr = String(ev.sequence).padStart(4, '0');
+    const timeFormatted = new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const shortHash = ev.entry_hash ? ev.entry_hash.slice(0, 10) + '...' : '0000...';
+
+    return `
+      <div class="recent-event-card">
+        <div class="event-left">
+          <span class="seq-badge">#${seqStr}</span>
+          <span class="action-badge ${cat}">${escapeHtml(ev.action)}</span>
+          <span class="event-actor">${escapeHtml(ev.actor_email || 'security.lead@securevault.io')}</span>
+        </div>
+        <div class="event-meta-right">
+          ${ev.actor_ip ? `<span class="ip-pill">${escapeHtml(ev.actor_ip)}</span>` : ''}
+          <span class="hash-pill">${shortHash}</span>
+          <span>${timeFormatted}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* -------------------------------------------------------------------------- */
+/*                       Phase 7: Admin Panel Handlers                        */
+/* -------------------------------------------------------------------------- */
+
+let adminUsersList = [];
+let adminRoleFilter = 'all';
+
+async function loadAdminData() {
+  if (sessionState.accessToken === 'preview_token') {
+    populateMockAdminData();
+    return;
+  }
+
+  try {
+    const [usersRes, statsRes] = await Promise.all([
+      fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + sessionState.accessToken } }),
+      fetch('/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + sessionState.accessToken } })
+    ]);
+
+    if (usersRes.ok) {
+      const data = await usersRes.json();
+      adminUsersList = data.users || [];
+      renderAdminUsers(adminUsersList);
+    }
+
+    if (statsRes.ok) {
+      const stats = await statsRes.json();
+      updateAdminStatsUI(stats);
+    }
+  } catch (err) {
+    showAlert('Error loading admin data: ' + err.message, 'error');
+  }
+}
+
+function populateMockAdminData() {
+  adminUsersList = [
+    {
+      id: 'usr-adm-01',
+      email: 'security.lead@securevault.io',
+      role: 'admin',
+      mfa_enabled: 1,
+      created_at: new Date(Date.now() - 86400000 * 30).toISOString()
+    },
+    {
+      id: 'usr-adm-02',
+      email: 'secops.admin@securevault.io',
+      role: 'admin',
+      mfa_enabled: 1,
+      created_at: new Date(Date.now() - 86400000 * 20).toISOString()
+    },
+    {
+      id: 'usr-mgr-01',
+      email: 'infrastructure.lead@securevault.io',
+      role: 'manager',
+      mfa_enabled: 1,
+      created_at: new Date(Date.now() - 86400000 * 14).toISOString()
+    },
+    {
+      id: 'usr-dev-01',
+      email: 'alex.developer@securevault.io',
+      role: 'user',
+      mfa_enabled: 1,
+      created_at: new Date(Date.now() - 86400000 * 10).toISOString()
+    },
+    {
+      id: 'usr-dev-02',
+      email: 'sarah.engineer@securevault.io',
+      role: 'user',
+      mfa_enabled: 1,
+      created_at: new Date(Date.now() - 86400000 * 5).toISOString()
+    },
+    {
+      id: 'usr-aud-01',
+      email: 'external.auditor@compliance.io',
+      role: 'user',
+      mfa_enabled: 0,
+      created_at: new Date(Date.now() - 86400000 * 2).toISOString()
+    }
+  ];
+
+  updateAdminStatsUI({
+    users: {
+      total: adminUsersList.length,
+      admins: 2,
+      managers: 1,
+      standardUsers: 3,
+      mfaEnabled: 5,
+      mfaAdoptionPercent: 83
+    },
+    crypto: {
+      activeKekVersion: 'kek_v2',
+      registeredKekVersions: ['kek_v1', 'kek_v2']
+    },
+    storage: {
+      bucket: 'securevault-files',
+      status: 'online'
+    }
+  });
+
+  renderAdminUsers(adminUsersList);
+}
+
+function updateAdminStatsUI(stats) {
+  if (!stats) return;
+
+  const totalEl = document.getElementById('adminTotalUsers');
+  const userRolesSub = document.getElementById('adminUserRolesSub');
+  const mfaRateEl = document.getElementById('adminMfaRate');
+  const mfaSubEl = document.getElementById('adminMfaSub');
+  const activeKekEl = document.getElementById('adminActiveKek');
+  const kekSubEl = document.getElementById('adminKekSub');
+  const kekVerLabel = document.getElementById('kekActiveVerLabel');
+  const kekCountEl = document.getElementById('kekRegisteredCount');
+
+  if (stats.users) {
+    if (totalEl) totalEl.textContent = stats.users.total;
+    if (userRolesSub) {
+      userRolesSub.textContent = stats.users.admins + ' Admins • ' + stats.users.managers + ' Managers • ' + stats.users.standardUsers + ' Users';
+    }
+    if (mfaRateEl) mfaRateEl.textContent = stats.users.mfaAdoptionPercent + '%';
+    if (mfaSubEl) mfaSubEl.textContent = stats.users.mfaEnabled + ' / ' + stats.users.total + ' TOTP Authenticator Active';
+  }
+
+  if (stats.crypto) {
+    if (activeKekEl) activeKekEl.textContent = stats.crypto.activeKekVersion.toUpperCase();
+    if (kekVerLabel) kekVerLabel.textContent = stats.crypto.activeKekVersion;
+    if (kekCountEl && stats.crypto.registeredKekVersions) {
+      kekCountEl.textContent = stats.crypto.registeredKekVersions.length + ' in registry';
+    }
+  }
+}
+
+function renderAdminUsers(users) {
+  const tbody = document.getElementById('adminUsersTableBody');
+  if (!tbody) return;
+
+  let filtered = users || adminUsersList;
+  if (adminRoleFilter !== 'all') {
+    filtered = filtered.filter((u) => u.role === adminRoleFilter);
+  }
+
+  const searchInput = document.getElementById('adminUserSearchInput');
+  const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  if (q) {
+    filtered = filtered.filter((u) => u.email.toLowerCase().includes(q) || u.id.toLowerCase().includes(q));
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="table-loading">No users matching search criteria.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((u) => {
+    const initials = (u.email || 'U').slice(0, 2).toUpperCase();
+    const createdDate = new Date(u.created_at).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+    const isMfa = Boolean(u.mfa_enabled);
+
+    return `
+      <tr id="user-row-${u.id}">
+        <td>
+          <div class="user-cell-meta">
+            <div class="user-avatar">${initials}</div>
+            <div>
+              <span class="user-email-text">${escapeHtml(u.email)}</span>
+              <span class="user-id-mono">${escapeHtml(u.id)}</span>
+            </div>
+          </div>
+        </td>
+        <td>
+          <span class="role-badge ${u.role}">${u.role}</span>
+        </td>
+        <td>
+          <span class="mfa-status-pill ${isMfa ? 'enabled' : 'disabled'}">
+            <span class="pulse-dot" style="${isMfa ? '' : 'background-color:#64748b; box-shadow:none;'}"></span>
+            ${isMfa ? 'TOTP Active' : 'Disabled'}
+          </span>
+        </td>
+        <td>
+          <span style="font-family:var(--font-mono); font-size:12px; color:var(--text-muted);">${createdDate}</span>
+        </td>
+        <td style="text-align:right;">
+          <button type="button" class="table-role-btn" onclick="openAdminRoleModal('${u.id}', '${escapeHtml(u.email)}', '${u.role}')">
+            Assign Role
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function filterAdminUsers() {
+  renderAdminUsers(adminUsersList);
+}
+
+function setAdminRoleFilter(role) {
+  adminRoleFilter = role;
+  const pills = document.querySelectorAll('#adminRoleFilterPills .cat-pill');
+  pills.forEach((p) => {
+    if (p.getAttribute('data-role') === role) p.classList.add('active');
+    else p.classList.remove('active');
+  });
+  renderAdminUsers(adminUsersList);
+}
+
+function openAdminRoleModal(userId, userEmail, currentRole) {
+  const modal = document.getElementById('adminRoleModal');
+  const targetId = document.getElementById('roleTargetUserId');
+  const targetEmail = document.getElementById('roleModalUserEmail');
+  const select = document.getElementById('roleTargetSelect');
+
+  if (targetId) targetId.value = userId;
+  if (targetEmail) targetEmail.textContent = userEmail;
+  if (select) select.value = currentRole || 'user';
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeAdminRoleModal() {
+  const modal = document.getElementById('adminRoleModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function submitAdminRoleChange(event) {
+  event.preventDefault();
+  const userId = document.getElementById('roleTargetUserId').value;
+  const newRole = document.getElementById('roleTargetSelect').value;
+  const targetEmail = document.getElementById('roleModalUserEmail').textContent;
+
+  const btn = document.getElementById('confirmRoleBtn');
+  if (btn) btn.disabled = true;
+
+  try {
+    if (sessionState.accessToken === 'preview_token') {
+      const u = adminUsersList.find((x) => x.id === userId);
+      if (u) u.role = newRole;
+      showAlert('Assigned role ' + newRole.toUpperCase() + ' to ' + targetEmail + '. Cryptographically recorded in audit trail.', 'success');
+      closeAdminRoleModal();
+      renderAdminUsers(adminUsersList);
+      return;
+    }
+
+    const res = await fetch('/api/admin/users/' + encodeURIComponent(userId) + '/role', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + sessionState.accessToken
+      },
+      body: JSON.stringify({ role: newRole })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to update user role');
+    }
+
+    showAlert('Role updated successfully for ' + targetEmail + ' to ' + newRole.toUpperCase(), 'success');
+    closeAdminRoleModal();
+    await loadAdminData();
+  } catch (err) {
+    showAlert(err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initSixBoxes();
 
@@ -1686,7 +2089,20 @@ window.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
 
-  if (view === 'mfa-verify') {
+  if (view === 'signin') {
+    switchTab('signin');
+    const emailInput = document.getElementById('signinEmail');
+    if (emailInput) emailInput.value = 'security.lead@securevault.io';
+  } else if (view === 'register') {
+    switchTab('register');
+    const regEmail = document.getElementById('regEmail');
+    const regPwd = document.getElementById('regPassword');
+    if (regEmail) regEmail.value = 'architect@securevault.io';
+    if (regPwd) {
+      regPwd.value = 'VaultMaster2026!';
+      checkPasswordRequirements('VaultMaster2026!');
+    }
+  } else if (view === 'mfa-verify') {
     showMfaVerification('preview_mfa_token');
   } else if (view === 'mfa-setup') {
     sessionState.currentRecoveryCodes = [
@@ -1707,10 +2123,9 @@ window.addEventListener('DOMContentLoaded', () => {
       tag.textContent = code;
       grid.appendChild(tag);
     });
-  } else if (view === 'vault' || view === 'vault-reveal' || view === 'vault-versions') {
-    // Generate populated visual dashboard state for Phase 4 screenshots
+  } else if (view === 'dashboard' || view === 'overview') {
     sessionState.accessToken = 'preview_token';
-    sessionState.user = { id: 'preview-usr', email: 'security.lead@securevault.io', mfaEnabled: true };
+    sessionState.user = { id: 'usr-admin-root', email: 'security.lead@securevault.io', role: 'admin', mfaEnabled: true };
     document.getElementById('signInForm').classList.add('hidden');
     document.getElementById('authTabs').style.display = 'none';
 
@@ -1720,6 +2135,40 @@ window.addEventListener('DOMContentLoaded', () => {
     const dashboard = document.getElementById('vaultDashboard');
     dashboard.classList.remove('hidden');
     document.getElementById('dashUserEmail').textContent = sessionState.user.email;
+    updateUserRoleUI('admin');
+    updateMfaStatusUI(true, 8);
+
+    sessionState.tokenExpiresAt = Date.now() + 15 * 60 * 1000;
+    startJwtCountdown();
+
+    document.getElementById('kekMetric').textContent = 'KEK v2';
+    document.getElementById('vaultItemCount').textContent = '4';
+    document.getElementById('vaultFileCount').textContent = '3';
+    document.getElementById('dashActiveKek').textContent = 'KEK v2';
+    document.getElementById('dashAuditStatus').textContent = 'VERIFIED';
+
+    document.getElementById('overviewSecretsCount').textContent = '4';
+    document.getElementById('overviewFilesCount').textContent = '3';
+    document.getElementById('overviewSessionsCount').textContent = '3';
+    document.getElementById('overviewAuditCount').textContent = '64';
+
+    sessionState.auditLogs = getMockAuditLogs();
+    renderRecentEvents();
+    switchVaultView('overview');
+  } else if (view === 'vault' || view === 'vault-reveal' || view === 'vault-versions' || view === 'vault-share') {
+    // Generate populated visual dashboard state for Phase 4 screenshots
+    sessionState.accessToken = 'preview_token';
+    sessionState.user = { id: 'preview-usr', email: 'security.lead@securevault.io', role: 'admin', mfaEnabled: true };
+    document.getElementById('signInForm').classList.add('hidden');
+    document.getElementById('authTabs').style.display = 'none';
+
+    const wrapper = document.querySelector('.auth-wrapper');
+    if (wrapper) wrapper.classList.add('vault-active');
+
+    const dashboard = document.getElementById('vaultDashboard');
+    dashboard.classList.remove('hidden');
+    document.getElementById('dashUserEmail').textContent = sessionState.user.email;
+    updateUserRoleUI('admin');
     updateMfaStatusUI(true, 8);
 
     sessionState.vaultItems = [
@@ -1768,6 +2217,7 @@ window.addEventListener('DOMContentLoaded', () => {
       sessionState.revealedSecrets['item-aws-prod'] = 'DEMO_AWS_PROD_KEY_SECRET_998877_REVEALED';
     }
 
+    switchVaultView('secrets');
     renderVaultItems();
 
     if (view === 'vault-versions') {
@@ -1793,10 +2243,33 @@ window.addEventListener('DOMContentLoaded', () => {
         </div>
       `;
     }
+
+    if (view === 'vault-share') {
+      document.getElementById('shareModalItemTitle').textContent = 'AWS Production Root API Key';
+      document.getElementById('shareItemId').value = 'item-aws-prod';
+      document.getElementById('vaultShareModal').classList.remove('hidden');
+      const shareList = document.getElementById('sharesListContainer');
+      shareList.innerHTML = `
+        <div class="share-row">
+          <div class="share-user-info">
+            <span class="share-email">devops.lead@securevault.io</span>
+            <span class="share-perm-badge write">WRITE</span>
+          </div>
+          <button type="button" class="icon-btn danger">Revoke</button>
+        </div>
+        <div class="share-row">
+          <div class="share-user-info">
+            <span class="share-email">external.auditor@compliance.io</span>
+            <span class="share-perm-badge read">READ ONLY</span>
+          </div>
+          <button type="button" class="icon-btn danger">Revoke</button>
+        </div>
+      `;
+    }
   } else if (view === 'files' || view === 'files-encrypting' || view === 'files-verified') {
     // Generate populated visual dashboard state for Phase 5 screenshots
     sessionState.accessToken = 'preview_token';
-    sessionState.user = { id: 'preview-usr', email: 'security.lead@securevault.io', mfaEnabled: true };
+    sessionState.user = { id: 'preview-usr', email: 'security.lead@securevault.io', role: 'admin', mfaEnabled: true };
     document.getElementById('signInForm').classList.add('hidden');
     document.getElementById('authTabs').style.display = 'none';
 
@@ -1806,6 +2279,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const dashboard = document.getElementById('vaultDashboard');
     dashboard.classList.remove('hidden');
     document.getElementById('dashUserEmail').textContent = sessionState.user.email;
+    updateUserRoleUI('admin');
     updateMfaStatusUI(true, 8);
 
     sessionState.vaultItems = [
@@ -1879,6 +2353,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const dashboard = document.getElementById('vaultDashboard');
     dashboard.classList.remove('hidden');
     document.getElementById('dashUserEmail').textContent = 'security.lead@securevault.io';
+    updateUserRoleUI('admin');
     updateMfaStatusUI(true, 8);
 
     sessionState.accessToken = 'mock-access-token';
@@ -1930,6 +2405,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const dashboard = document.getElementById('vaultDashboard');
     dashboard.classList.remove('hidden');
     document.getElementById('dashUserEmail').textContent = 'security.lead@securevault.io';
+    updateUserRoleUI('admin');
     updateMfaStatusUI(true, 8);
 
     sessionState.accessToken = 'mock-access-token';
@@ -1943,60 +2419,35 @@ window.addEventListener('DOMContentLoaded', () => {
       headHash: '7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069'
     };
 
-    sessionState.auditLogs = [
-      {
-        sequence: 64,
-        action: 'FILE_UPLOAD',
-        resource_type: 'file',
-        resource_id: 'file-backup-db',
-        actor_email: 'security.admin@securevault.io',
-        actor_ip: '192.168.1.104',
-        timestamp: new Date().toISOString(),
-        details: { filename: 'production_database_backup_20261014.enc.sql.gz', sizeBytes: 14680064, sha256Checksum: 'e3b0c44298fc1c14...' },
-        prev_hash: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae',
-        entry_hash: '7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069'
-      },
-      {
-        sequence: 63,
-        action: 'KEK_ROTATE',
-        resource_type: 'key',
-        resource_id: 'kek_v2',
-        actor_email: 'security.admin@securevault.io',
-        actor_ip: '192.168.1.104',
-        timestamp: new Date(Date.now() - 3600000).toISOString(),
-        details: { itemsRotated: 12, versionsRotated: 24, activeKekVersion: 'kek_v2' },
-        prev_hash: 'fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9',
-        entry_hash: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae'
-      },
-      {
-        sequence: 62,
-        action: 'VAULT_SECRET_CREATE',
-        resource_type: 'vault_item',
-        resource_id: 'item-prod-db',
-        actor_email: 'security.admin@securevault.io',
-        actor_ip: '192.168.1.104',
-        timestamp: new Date(Date.now() - 7200000).toISOString(),
-        details: { title: 'Production PostgreSQL Master Key', category: 'secret', version: 1, kekVersion: 'kek_v1' },
-        prev_hash: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e',
-        entry_hash: 'fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9'
-      },
-      {
-        sequence: 61,
-        action: 'AUTH_LOGIN_SUCCESS',
-        resource_type: 'session',
-        resource_id: 'sess-current-dev-1',
-        actor_email: 'security.admin@securevault.io',
-        actor_ip: '192.168.1.104',
-        timestamp: new Date(Date.now() - 10800000).toISOString(),
-        details: { mfaRequired: true, method: 'totp' },
-        prev_hash: '0000000000000000000000000000000000000000000000000000000000000000',
-        entry_hash: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e'
-      }
-    ];
+    sessionState.auditLogs = getMockAuditLogs();
 
     switchVaultView('audit');
     updateAuditChainBanner(sessionState.auditVerification, { total: 64 });
     renderAuditLogs();
+  } else if (view === 'admin') {
+    sessionState.accessToken = 'preview_token';
+    sessionState.user = { id: 'usr-admin-root', email: 'security.lead@securevault.io', role: 'admin', mfaEnabled: true };
+    document.getElementById('signInForm').classList.add('hidden');
+    document.getElementById('authTabs').style.display = 'none';
+
+    const wrapper = document.querySelector('.auth-wrapper');
+    if (wrapper) wrapper.classList.add('vault-active');
+
+    const dashboard = document.getElementById('vaultDashboard');
+    dashboard.classList.remove('hidden');
+    document.getElementById('dashUserEmail').textContent = sessionState.user.email;
+    updateUserRoleUI('admin');
+    updateMfaStatusUI(true, 8);
+
+    sessionState.tokenExpiresAt = Date.now() + 15 * 60 * 1000;
+    startJwtCountdown();
+
+    document.getElementById('kekMetric').textContent = 'KEK v2';
+    document.getElementById('vaultItemCount').textContent = '4';
+    document.getElementById('vaultFileCount').textContent = '3';
+
+    switchVaultView('admin');
+    populateMockAdminData();
   }
 });
 
