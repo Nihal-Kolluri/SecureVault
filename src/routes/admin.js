@@ -3,6 +3,8 @@ const { getDatabase } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { requireRole, ROLES } = require('../gateway/rbac');
 const { recordAudit, AUDIT_ACTIONS } = require('../audit/service');
+const { getActiveKek, getKekVersions } = require('../crypto/key-manager');
+const { getBucketName } = require('../storage/minio');
 
 const router = express.Router();
 
@@ -56,6 +58,73 @@ router.put('/users/:id/role', (req, res) => {
   });
 
   return res.status(200).json({ user: updated });
+});
+
+/**
+ * GET /api/admin/stats
+ * Returns system security, user telemetry, and vault metrics
+ */
+router.get('/stats', (req, res) => {
+  const db = getDatabase();
+  const users = db.prepare('SELECT role, mfa_enabled FROM users').all();
+  const totalUsers = users.length;
+  const adminCount = users.filter((u) => u.role === ROLES.ADMIN).length;
+  const managerCount = users.filter((u) => u.role === ROLES.MANAGER).length;
+  const userCount = users.filter((u) => u.role === ROLES.USER).length;
+  const mfaEnabledCount = users.filter((u) => u.mfa_enabled === 1).length;
+
+  const vaultItemsCount = db.prepare('SELECT COUNT(*) as count FROM vault_items').get().count;
+  const vaultVersionsCount = db.prepare('SELECT COUNT(*) as count FROM vault_item_versions').get().count;
+  const vaultFilesCount = db.prepare('SELECT COUNT(*) as count FROM vault_files').get().count;
+  const totalBytesRow = db.prepare('SELECT SUM(size_bytes) as total FROM vault_files').get();
+  const totalFileSizeBytes = totalBytesRow && totalBytesRow.total ? totalBytesRow.total : 0;
+
+  const totalSessionsCount = db.prepare('SELECT COUNT(*) as count FROM sessions').get().count;
+  const activeSessionsCount = db.prepare('SELECT COUNT(*) as count FROM sessions WHERE is_revoked = 0').get().count;
+
+  const auditCountRow = db.prepare('SELECT COUNT(*) as count FROM audit_logs').get();
+  const totalAuditEvents = auditCountRow ? auditCountRow.count : 0;
+  const latestAudit = db.prepare('SELECT entry_hash, sequence, timestamp FROM audit_logs ORDER BY sequence DESC LIMIT 1').get();
+
+  const activeKek = getActiveKek();
+  const registeredKekVersions = getKekVersions();
+
+  return res.status(200).json({
+    users: {
+      total: totalUsers,
+      admins: adminCount,
+      managers: managerCount,
+      standardUsers: userCount,
+      mfaEnabled: mfaEnabledCount,
+      mfaAdoptionPercent: totalUsers > 0 ? Math.round((mfaEnabledCount / totalUsers) * 100) : 0
+    },
+    vault: {
+      totalItems: vaultItemsCount,
+      totalVersions: vaultVersionsCount,
+      totalFiles: vaultFilesCount,
+      totalFileSizeBytes
+    },
+    sessions: {
+      total: totalSessionsCount,
+      active: activeSessionsCount
+    },
+    audit: {
+      totalEvents: totalAuditEvents,
+      headHash: latestAudit ? latestAudit.entry_hash : '0000000000000000000000000000000000000000000000000000000000000000',
+      lastEventAt: latestAudit ? latestAudit.timestamp : null
+    },
+    crypto: {
+      activeKekVersion: activeKek.version,
+      registeredKekVersions,
+      algorithm: 'AES-256-GCM',
+      keyDerivation: 'Argon2id',
+      auditHash: 'SHA-256'
+    },
+    storage: {
+      bucket: getBucketName(),
+      status: 'online'
+    }
+  });
 });
 
 module.exports = router;

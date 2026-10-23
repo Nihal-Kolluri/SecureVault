@@ -139,6 +139,10 @@ function resetKeyManager() {
   initDefaultKek();
 }
 
+function getKekVersions() {
+  return Array.from(kekRegistry.keys());
+}
+
 /**
  * Wraps a Data Encryption Key (DEK) using AES-256-GCM under the specified KEK (or active KEK).
  * @param {Buffer} dek - 32-byte DEK
@@ -206,6 +210,7 @@ module.exports = {
   setActiveKekVersion,
   rotateActiveKek,
   resetKeyManager,
+  getKekVersions,
   wrapDek,
   unwrapDek
 };
