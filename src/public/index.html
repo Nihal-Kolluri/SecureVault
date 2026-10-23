@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SecureVault - Sign In & Two-Factor Authentication</title>
+  <title>SecureVault - Encrypted Digital Vault & Access Management</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="background-grid"></div>
@@ -236,8 +236,9 @@
         </div>
       </section>
 
-      <!-- Authenticated Vault Dashboard & Items Screen -->
+      <!-- Authenticated Vault Dashboard Screen -->
       <div id="vaultDashboard" class="vault-dashboard hidden">
+        <!-- Top Profile & Status Bar -->
         <div class="dashboard-header">
           <div class="vault-badge">
             <span class="pulse-dot"></span>
@@ -246,9 +247,11 @@
           <div class="user-info">
             <span class="user-label">Logged in as</span>
             <span class="user-email" id="dashUserEmail">user@securevault.io</span>
+            <span class="user-role-badge" id="dashUserRoleBadge">USER</span>
           </div>
         </div>
 
+        <!-- Metrics Strip -->
         <div class="dashboard-metrics">
           <div class="metric-card">
             <span class="metric-title">ENVELOPE ENCRYPTION</span>
@@ -284,12 +287,21 @@
 
         <!-- View Switcher Tabs -->
         <nav class="vault-view-tabs" role="tablist">
-          <button type="button" class="view-tab-btn active" id="viewTabSecrets" onclick="switchVaultView('secrets')">
+          <button type="button" class="view-tab-btn active" id="viewTabOverview" onclick="switchVaultView('overview')">
+            <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            Dashboard
+          </button>
+          <button type="button" class="view-tab-btn" id="viewTabSecrets" onclick="switchVaultView('secrets')">
             <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
-            Secrets & Credentials
+            Secrets
           </button>
           <button type="button" class="view-tab-btn" id="viewTabFiles" onclick="switchVaultView('files')">
             <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -298,7 +310,7 @@
               <line x1="16" y1="13" x2="8" y2="13"></line>
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
-            Encrypted Files (MinIO)
+            Encrypted Files
           </button>
           <button type="button" class="view-tab-btn" id="viewTabSessions" onclick="switchVaultView('sessions')">
             <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -306,7 +318,7 @@
               <line x1="8" y1="21" x2="16" y2="21"></line>
               <line x1="12" y1="17" x2="12" y2="21"></line>
             </svg>
-            Active Sessions
+            Sessions
           </button>
           <button type="button" class="view-tab-btn" id="viewTabAudit" onclick="switchVaultView('audit')">
             <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -314,6 +326,14 @@
               <polyline points="9 12 11 14 15 10"></polyline>
             </svg>
             Audit Trail
+          </button>
+          <button type="button" class="view-tab-btn admin-tab" id="viewTabAdmin" onclick="switchVaultView('admin')">
+            <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polygon points="12 8 13.5 11 17 11.5 14.5 14 15 17.5 12 16 9 17.5 9.5 14 7 11.5 10.5 11 12 8"></polygon>
+            </svg>
+            Admin Panel
+            <span class="admin-tab-tag">ADMIN</span>
           </button>
         </nav>
 
@@ -326,13 +346,13 @@
             </svg>
             Store New Secret
           </button>
-          <button type="button" class="action-btn primary hidden" id="uploadFileActionBtn" onclick="triggerFileInput()">
+          <button type="button" class="action-btn primary" id="uploadFileActionBtn" onclick="triggerFileInput()">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
-            Upload Encrypted File
+            Upload File
           </button>
           <button type="button" class="action-btn secondary" onclick="handleRotateMasterKey()">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -354,8 +374,142 @@
           </button>
         </div>
 
+        <!-- VIEW 0: Dashboard Overview Section -->
+        <div id="overviewViewSection">
+          <!-- Posture Banner -->
+          <div class="posture-card">
+            <div class="posture-left">
+              <div class="posture-shield-container">
+                <svg class="posture-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <polyline points="9 12 11 14 15 10"/>
+                </svg>
+              </div>
+              <div>
+                <div class="posture-title-row">
+                  <h2 class="posture-title">Cryptographic Security Posture: Hardened</h2>
+                  <span class="posture-pill verified">100% HEALTH</span>
+                </div>
+                <p class="posture-subtitle">Envelope encryption with AES-256-GCM, Argon2id key derivation, SHA-256 hash-chained audit logging, and MinIO S3 object storage verified intact.</p>
+              </div>
+            </div>
+            <div class="posture-meta-right">
+              <div class="posture-stat-mini">
+                <span class="mini-label">ACTIVE KEK</span>
+                <span class="mini-val" id="dashActiveKek">KEK v2</span>
+              </div>
+              <div class="posture-stat-mini">
+                <span class="mini-label">CHAIN INTEGRITY</span>
+                <span class="mini-val text-emerald" id="dashAuditStatus">VERIFIED</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Key Hierarchy Architecture Card -->
+          <div class="architecture-widget">
+            <div class="widget-header">
+              <div class="widget-title-group">
+                <h3 class="widget-title">Cryptographic Key Envelope Hierarchy</h3>
+                <span class="widget-subtitle">Multi-tier key derivation isolating Master Key from payload data</span>
+              </div>
+              <span class="widget-badge">ZERO PLAINTEXT AT REST</span>
+            </div>
+            <div class="hierarchy-flow">
+              <div class="hierarchy-node">
+                <div class="node-icon key-icon">🔑</div>
+                <div class="node-content">
+                  <span class="node-level">MASTER KEY</span>
+                  <span class="node-name" id="hierarchyKekName">Root KEK (256-bit)</span>
+                  <span class="node-detail">RAM / KMS Isolated</span>
+                </div>
+              </div>
+              <div class="hierarchy-arrow">
+                <span>wraps</span>
+                ➔
+              </div>
+              <div class="hierarchy-node">
+                <div class="node-icon wrap-icon">🛡️</div>
+                <div class="node-content">
+                  <span class="node-level">DATA KEYS</span>
+                  <span class="node-name">Per-Secret DEKs (256-bit)</span>
+                  <span class="node-detail">AES-256-GCM Key Wrap</span>
+                </div>
+              </div>
+              <div class="hierarchy-arrow">
+                <span>encrypts</span>
+                ➔
+              </div>
+              <div class="hierarchy-node">
+                <div class="node-icon lock-icon">🔒</div>
+                <div class="node-content">
+                  <span class="node-level">STORAGE STORE</span>
+                  <span class="node-name">Payload Ciphertext</span>
+                  <span class="node-detail">SQLite DB & MinIO S3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Telemetry Overview Grid -->
+          <div class="telemetry-grid">
+            <div class="telemetry-card">
+              <div class="telemetry-header">
+                <span class="telemetry-label">STORED CREDENTIALS</span>
+                <svg class="telemetry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <div class="telemetry-value" id="overviewSecretsCount">4</div>
+              <div class="telemetry-sub" id="overviewSecretsSub">API keys, passwords & tokens</div>
+              <button type="button" class="telemetry-btn" onclick="switchVaultView('secrets')">Manage Secrets →</button>
+            </div>
+
+            <div class="telemetry-card">
+              <div class="telemetry-header">
+                <span class="telemetry-label">MINIO ENCRYPTED FILES</span>
+                <svg class="telemetry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="telemetry-value" id="overviewFilesCount">3</div>
+              <div class="telemetry-sub" id="overviewFilesSub">Streaming AES-256-GCM + SHA-256</div>
+              <button type="button" class="telemetry-btn" onclick="switchVaultView('files')">View Files Store →</button>
+            </div>
+
+            <div class="telemetry-card">
+              <div class="telemetry-header">
+                <span class="telemetry-label">ACTIVE SESSIONS</span>
+                <svg class="telemetry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <div class="telemetry-value" id="overviewSessionsCount">3</div>
+              <div class="telemetry-sub" id="overviewSessionsSub">Fingerprinted & real-time revocable</div>
+              <button type="button" class="telemetry-btn" onclick="switchVaultView('sessions')">Review Sessions →</button>
+            </div>
+
+            <div class="telemetry-card">
+              <div class="telemetry-header">
+                <span class="telemetry-label">HASH-CHAINED AUDIT BLOCKS</span>
+                <svg class="telemetry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              </div>
+              <div class="telemetry-value" id="overviewAuditCount">64</div>
+              <div class="telemetry-sub" id="overviewAuditSub">SHA-256 sealed blocks</div>
+              <button type="button" class="telemetry-btn" onclick="switchVaultView('audit')">Verify Chain →</button>
+            </div>
+          </div>
+
+          <!-- Recent Cryptographic Activity Section -->
+          <div class="recent-activity-section">
+            <div class="activity-header">
+              <div class="activity-title-group">
+                <h3 class="activity-heading">Recent Security & Cryptographic Events</h3>
+                <span class="activity-subheading">Live sequence stream from the tamper-evident audit ledger</span>
+              </div>
+              <button type="button" class="action-btn secondary small-btn" onclick="switchVaultView('audit')">Open Full Audit Trail</button>
+            </div>
+            <div class="recent-events-list" id="recentEventsList">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
         <!-- VIEW 1: Secrets & Credentials Section -->
-        <div id="secretsViewSection">
+        <div id="secretsViewSection" class="hidden">
           <section class="vault-items-section">
             <div class="vault-filter-bar">
               <div class="search-wrapper">
@@ -482,7 +636,7 @@
             <div class="section-top-bar">
               <div class="section-title-group">
                 <h3 class="section-heading">Active Sessions & Devices</h3>
-                <span class="section-subheading">Manage your active sign-ins, device fingerprints, and revoke compromised sessions immediately.</span>
+                <span class="section-subheading">Manage active logins, verify device fingerprints, and instantly revoke foreign or compromised sessions.</span>
               </div>
               <div class="section-action-group">
                 <button type="button" class="action-btn danger small-btn" id="revokeOtherSessionsBtn" onclick="handleRevokeAllOtherSessions()">
@@ -569,6 +723,7 @@
                 <button type="button" class="cat-pill" data-action="vault" onclick="setAuditActionFilter('vault')">Vault</button>
                 <button type="button" class="cat-pill" data-action="files" onclick="setAuditActionFilter('files')">Files</button>
                 <button type="button" class="cat-pill" data-action="session" onclick="setAuditActionFilter('session')">Sessions</button>
+                <button type="button" class="cat-pill" data-action="admin" onclick="setAuditActionFilter('admin')">Admin</button>
               </div>
             </div>
 
@@ -577,6 +732,169 @@
               <div class="vault-loading-state" id="auditLoading">
                 <span class="btn-spinner"></span>
                 <span>Loading hash-chained audit trail...</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 5: Admin Panel Section -->
+        <div id="adminViewSection" class="hidden">
+          <section class="admin-section">
+            <!-- Admin Header Banner -->
+            <div class="admin-hero-banner">
+              <div class="admin-hero-left">
+                <div class="admin-shield-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <polygon points="12 8 13.5 11 17 11.5 14.5 14 15 17.5 12 16 9 17.5 9.5 14 7 11.5 10.5 11 12 8"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="admin-title-row">
+                    <h2 class="admin-title">Admin Control Center</h2>
+                    <span class="admin-badge-pill">RBAC LEVEL 3: PRIVILEGED ACCESS</span>
+                  </div>
+                  <p class="admin-subtitle">User directory management, role-based access assignment, root KEK lifecycle controls, and system telemetry.</p>
+                </div>
+              </div>
+              <div class="admin-hero-right">
+                <button type="button" class="action-btn secondary small-btn" onclick="loadAdminData()">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                  </svg>
+                  Refresh Data
+                </button>
+              </div>
+            </div>
+
+            <!-- Admin KPI Stats Grid -->
+            <div class="admin-stats-grid">
+              <div class="admin-stat-card">
+                <span class="admin-stat-label">TOTAL USERS</span>
+                <div class="admin-stat-number" id="adminTotalUsers">6</div>
+                <div class="admin-stat-sub" id="adminUserRolesSub">2 Admins • 1 Manager • 3 Users</div>
+              </div>
+              <div class="admin-stat-card">
+                <span class="admin-stat-label">MFA ADOPTION RATE</span>
+                <div class="admin-stat-number text-cyan" id="adminMfaRate">83%</div>
+                <div class="admin-stat-sub" id="adminMfaSub">5 / 6 TOTP Authenticator Active</div>
+              </div>
+              <div class="admin-stat-card">
+                <span class="admin-stat-label">STORAGE ENGINE (MINIO)</span>
+                <div class="admin-stat-number text-emerald" id="adminStorageStatus">ONLINE</div>
+                <div class="admin-stat-sub" id="adminStorageSub">securevault-files • S3 API Ready</div>
+              </div>
+              <div class="admin-stat-card">
+                <span class="admin-stat-label">ACTIVE ROOT KEK</span>
+                <div class="admin-stat-number" id="adminActiveKek">KEK v2</div>
+                <div class="admin-stat-sub" id="adminKekSub">256-bit AES-GCM Key Wrap</div>
+              </div>
+            </div>
+
+            <!-- User Management Table Card -->
+            <div class="admin-users-card">
+              <div class="users-card-header">
+                <div class="users-header-title">
+                  <h3 class="users-heading">System Users & Privileges</h3>
+                  <span class="users-subtext">Manage accounts and assign role privileges (<code class="code-tag">admin</code>, <code class="code-tag">manager</code>, <code class="code-tag">user</code>).</span>
+                </div>
+                <div class="users-search-filter-row">
+                  <div class="search-wrapper user-search-wrapper">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input 
+                      type="text" 
+                      id="adminUserSearchInput" 
+                      class="search-input" 
+                      placeholder="Search users by email or ID..."
+                      oninput="filterAdminUsers()"
+                    >
+                  </div>
+                  <div class="category-pills" id="adminRoleFilterPills">
+                    <button type="button" class="cat-pill active" data-role="all" onclick="setAdminRoleFilter('all')">All</button>
+                    <button type="button" class="cat-pill" data-role="admin" onclick="setAdminRoleFilter('admin')">Admins</button>
+                    <button type="button" class="cat-pill" data-role="manager" onclick="setAdminRoleFilter('manager')">Managers</button>
+                    <button type="button" class="cat-pill" data-role="user" onclick="setAdminRoleFilter('user')">Users</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Table Container -->
+              <div class="table-responsive">
+                <table class="vault-table" id="adminUsersTable">
+                  <thead>
+                    <tr>
+                      <th>USER IDENTITY</th>
+                      <th>CURRENT ROLE</th>
+                      <th>MFA STATUS</th>
+                      <th>REGISTERED</th>
+                      <th style="text-align:right;">ROLE ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminUsersTableBody">
+                    <tr>
+                      <td colspan="5" class="table-loading">Loading system users...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- System Controls & Cryptographic Telemetry -->
+            <div class="admin-controls-grid">
+              <!-- KEK Lifecycle Card -->
+              <div class="control-card">
+                <div class="control-header">
+                  <div class="control-icon-title">
+                    <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+                      <path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+                    </svg>
+                    <h4 class="control-heading">Root KEK Lifecycle Management</h4>
+                  </div>
+                  <span class="control-badge">Zero-Downtime</span>
+                </div>
+                <p class="control-desc">Trigger on-demand rotation of the master Key Encryption Key. All stored secrets and files have their DEKs re-wrapped under the new KEK immediately without decrypting payloads.</p>
+                <div class="control-meta-row">
+                  <span>Active Version: <strong id="kekActiveVerLabel">kek_v2</strong></span>
+                  <span>Registered Versions: <strong id="kekRegisteredCount">2 in registry</strong></span>
+                </div>
+                <div class="mt-12">
+                  <button type="button" class="action-btn primary small-btn" onclick="handleRotateMasterKey()">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+                      <path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+                    </svg>
+                    Rotate Active Root Key (KEK)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Gateway & Rate Limiting Card -->
+              <div class="control-card">
+                <div class="control-header">
+                  <div class="control-icon-title">
+                    <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+                    </svg>
+                    <h4 class="control-heading">Gateway Security & Rate Limiting</h4>
+                  </div>
+                  <span class="control-badge verified">Hardened</span>
+                </div>
+                <p class="control-desc">In-memory Redis token bucket rate limiter actively monitoring traffic. Anti-spoofing client IP validation enforces strict headers and protects authentication routes.</p>
+                <div class="control-meta-row">
+                  <span>Threshold: <strong>100 req / 60s per IP</strong></span>
+                  <span>Security Headers: <strong>Strict HSTS • CSP • X-Content-Type</strong></span>
+                </div>
+                <div class="mt-12">
+                  <button type="button" class="action-btn secondary small-btn" onclick="handleVerifyAuditChain()">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    Run Cryptographic Health Check
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -702,6 +1020,38 @@
         </div>
       </div>
 
+      <!-- Modal 4: Change User Role Modal (Admin) -->
+      <div id="adminRoleModal" class="modal-backdrop hidden">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <h3 class="modal-title">Assign User Role & Privileges</h3>
+              <span class="modal-subtitle" id="roleModalUserEmail">user@securevault.io</span>
+            </div>
+            <button type="button" class="modal-close-btn" onclick="closeAdminRoleModal()">&times;</button>
+          </div>
+          <form id="adminRoleForm" onsubmit="submitAdminRoleChange(event)">
+            <input type="hidden" id="roleTargetUserId" value="">
+            <div class="form-group">
+              <label for="roleTargetSelect" class="form-label">Select RBAC Level</label>
+              <select id="roleTargetSelect" class="form-input">
+                <option value="user">User — Standard vault storage, sharing, sessions</option>
+                <option value="manager">Manager — Elevated access to shared team resources</option>
+                <option value="admin">Admin — Full privilege: user roles, KEK rotation & system stats</option>
+              </select>
+              <span class="input-help">Role changes are immediately committed to SQLite and logged in the cryptographic audit trail.</span>
+            </div>
+            <div class="modal-actions">
+              <button type="submit" class="submit-btn" id="confirmRoleBtn">
+                <span class="btn-text">Save Role Change</span>
+                <span class="btn-spinner hidden"></span>
+              </button>
+              <button type="button" class="cancel-btn" onclick="closeAdminRoleModal()">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
       <!-- MFA Setup / Enrollment Modal View -->
       <section id="mfaSetupView" class="mfa-setup-view hidden">
         <div class="mfa-header">
@@ -772,6 +1122,14 @@
         <div class="badge-item" title="Time-based one-time password standard with QR">
           <span class="badge-icon">📱</span>
           <span>TOTP MFA</span>
+        </div>
+        <div class="badge-item" title="Envelope encryption with unique DEKs per item">
+          <span class="badge-icon">🔐</span>
+          <span>AES-256-GCM</span>
+        </div>
+        <div class="badge-item" title="Cryptographically linked SHA-256 audit ledger">
+          <span class="badge-icon">🔗</span>
+          <span>Audit Chain</span>
         </div>
         <div class="badge-item" title="Strict rotation with immediate reuse attack revocation">
           <span class="badge-icon">🔄</span>
