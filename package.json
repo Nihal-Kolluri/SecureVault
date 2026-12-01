@@ -1,6 +1,6 @@
 {
   "name": "securevault",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "SecureVault - High-security encrypted digital vault and application",
   "main": "src/index.js",
   "scripts": {
