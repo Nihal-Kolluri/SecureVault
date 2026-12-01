@@ -15,7 +15,7 @@ SecureVault is an encrypted digital vault application designed with defense-in-d
 | **Phase 6** | Sessions & Hash-Chained Audit Trail | `phase-6-sessions-audit` | ✅ Completed | [`v0.6.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.6.0) |
 | **Phase 7** | Dashboard, Admin & Full Polish | `phase-7-dashboard-admin-polish` | ✅ Completed | [`v0.7.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.7.0) |
 | **Phase 8** | Red Team Vulnerability Assessment | `vulnerable` (isolated) / `phase-8-red-team-findings` | ✅ Completed | [`v0.8.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.8.0) |
-| **Phase 9** | Blue Team Hardening & Verification | `phase-9-hardening` | ⏳ Pending | - |
+| **Phase 9** | Blue Team Hardening & Verification | `phase-9-hardening` | ✅ Completed | [`v0.9.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.9.0) |
 | **Phase 10** | Deployment & Infrastructure | `phase-10-infra` | ⏳ Pending | - |
 
 ## Architecture & Security Controls
