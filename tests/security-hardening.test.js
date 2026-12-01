@@ -67,3 +67,35 @@ test('Finding 01 (SV-RT-01): blocks cross-user IDOR on GET /api/vault/items/:id 
   assert.equal(idorAttempt.body.secret, undefined);
   assert.match(idorAttempt.body.error, /Access denied/i);
 });
+
+/* -------------------------------------------------------------------------- */
+/*     Finding 02 (SV-RT-02): Privilege Escalation via Role Mass Assignment   */
+/* -------------------------------------------------------------------------- */
+
+test('Finding 02 (SV-RT-02): blocks self-registration with privileged role mass assignment', async () => {
+  const app = createApp({ enableRateLimit: false });
+
+  const regAttempt = await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'rogue02@local.test', password: 'RoguePass1!', role: 'admin' });
+
+  assert.equal(regAttempt.status, 403);
+  assert.match(regAttempt.body.error, /prohibited/i);
+
+  // Legitimate registration defaults to user and cannot access admin routes
+  const legitReg = await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'user02@local.test', password: 'UserPass1!' })
+    .expect(201);
+  assert.equal(legitReg.body.user.role, 'user');
+
+  const loginRes = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'user02@local.test', password: 'UserPass1!' })
+    .expect(200);
+
+  const adminAttempt = await request(app)
+    .get('/api/admin/users')
+    .set('Authorization', `Bearer ${loginRes.body.accessToken}`);
+  assert.equal(adminAttempt.status, 403);
+});

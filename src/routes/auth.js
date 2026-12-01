@@ -48,8 +48,14 @@ function clearAuthCookies(res) {
  */
 router.post('/register', async (req, res) => {
   try {
-    const { email, password } = req.body || {};
-    const user = await registerUser({ email, password });
+    const { email, password, role } = req.body || {};
+    if (role !== undefined && role !== 'user') {
+      return res.status(403).json({
+        error: 'Role assignment is prohibited during self-registration.'
+      });
+    }
+
+    const user = await registerUser({ email, password, role: 'user' });
 
     return res.status(201).json({
       message: 'Account created successfully. You can now sign in.',
