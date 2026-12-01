@@ -1,6 +1,6 @@
 # SecureVault
 
-SecureVault is an encrypted digital vault application designed with defense-in-depth security controls, envelope encryption, role-based access control, active session management, and a tamper-evident hash-chained audit ledger.
+SecureVault is an encrypted digital vault application engineered with defense-in-depth security controls, two-tier envelope encryption, real-time session revocation, role-based access control, and a tamper-evident SHA-256 hash-chained audit ledger.
 
 ## Phase Progress Checklist
 
@@ -16,31 +16,25 @@ SecureVault is an encrypted digital vault application designed with defense-in-d
 | **Phase 7** | Dashboard, Admin & Full Polish | `phase-7-dashboard-admin-polish` | ✅ Completed | [`v0.7.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.7.0) |
 | **Phase 8** | Red Team Vulnerability Assessment | `vulnerable` (isolated) / `phase-8-red-team-findings` | ✅ Completed | [`v0.8.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.8.0) |
 | **Phase 9** | Blue Team Hardening & Verification | `phase-9-hardening` | ✅ Completed | [`v0.9.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v0.9.0) |
-| **Phase 10** | Deployment & Infrastructure | `phase-10-infra` | ⏳ Pending | - |
+| **Phase 10** | Documentation & Release | `phase-10-docs-release` | ✅ Completed | [`v1.0.0`](https://github.com/Nihal-Kolluri/SecureVault/releases/tag/v1.0.0) |
+
+## Documentation & Security Artifacts
+
+- **[System Architecture & Diagrams](docs/architecture.md):** Layered request lifecycle, trust boundaries, and streaming encryption sequence diagrams.
+- **[STRIDE Threat Model](docs/threat-model.md):** Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege analysis mapped to controls and tests.
+- **[Key Management Guide](docs/key-management.md):** KEK/DEK envelope encryption, AES-256-GCM AAD binding, Argon2id parameters, and zero-downtime key rotation.
+- **[Architecture & Security Decisions Log](docs/decisions-log.md):** Rationale and tradeoffs for persistence, crypto, auth, anti-spoofing, audit redaction, and dependencies (`ADR-001`–`ADR-007`).
+- **[Security Report Summary](security/SECURITY-REPORT.md):** Consolidated Red Team / Blue Team remediation report (`100 / 100 HARDENED`), `npm test` (70/70), and `npm audit` disposition.
+- **[Red Team Findings (`security/findings/`)](security/findings/):** Individual findings (`SV-RT-01` through `SV-RT-06`) with before/after verification evidence.
 
 ## Architecture & Security Controls
 
-- **Authentication & Identity (`src/auth/`):** Argon2id password hashing, account lockout tracking, 15-minute JWT access tokens, rotating SHA-256 hashed refresh tokens with reuse detection, and TOTP MFA (`otplib` + QR enrollment + one-time recovery codes).
-- **Gateway, RBAC & Rate Limiting (`src/gateway/`, `src/middleware/`):** Request ID tracing, security response headers (CSP, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`), IP anti-spoofing (`trustProxy`), Redis/in-memory rate limiting, and role (`admin`, `manager`, `user`) + resource ownership/share enforcement.
-- **Envelope Encryption (`src/crypto/envelope.js`, `src/crypto/key-manager.js`):** Per-item 256-bit DEKs encrypting secrets with AES-256-GCM and AAD (`itemId:vN`), wrapped under versioned KEKs with zero-downtime key rotation (`POST /api/vault/rotate-keys`) and versioned history.
-- **Encrypted File Vault (`src/crypto/stream-crypto.js`, `src/storage/minio.js`, `src/routes/files.js`):** Streaming AES-256-GCM file encryption/decryption into MinIO S3 (with `MemoryStorageClient` fallback), SHA-256 checksum verification, filename sanitization, executable extension blocking, and 50 MB size limits.
-- **Sessions & Tamper-Evident Audit Chain (`src/routes/sessions.js`, `src/audit/`):** Live device session tracking with real-time JWT revocation (`sessions.is_revoked`), Zero-Secret audit detail redaction (`[REDACTED]`), and monotonic SHA-256 hash-chained audit verification (`GET /api/audit/verify`).
-- **Dashboard & Admin Control Center (`src/public/`, `src/routes/admin.js`):** Security posture overview, key hierarchy visualization, user directory with RBAC role assignment (`PUT /api/admin/users/:id/role`), and system telemetry (`GET /api/admin/stats`).
-
-## Red Team Findings (Phase 8)
-
-The isolated [`vulnerable`](https://github.com/Nihal-Kolluri/SecureVault/tree/vulnerable) branch (`INTENTIONALLY VULNERABLE: DO NOT DEPLOY`) is never merged into `main`. Red-team findings assessed against local `127.0.0.1` test runs are tracked in [`security/findings/`](security/findings/):
-
-- [`01-broken-object-level-authorization-idor.md`](security/findings/01-broken-object-level-authorization-idor.md) (`SV-RT-01`, Critical)
-- [`02-privilege-escalation-mass-assignment.md`](security/findings/02-privilege-escalation-mass-assignment.md) (`SV-RT-02`, Critical)
-- [`03-rate-limit-bypass-ip-spoofing.md`](security/findings/03-rate-limit-bypass-ip-spoofing.md) (`SV-RT-03`, High)
-- [`04-revoked-session-jwt-replay.md`](security/findings/04-revoked-session-jwt-replay.md) (`SV-RT-04`, High)
-- [`05-unrestricted-executable-file-upload.md`](security/findings/05-unrestricted-executable-file-upload.md) (`SV-RT-05`, Medium-High)
-- [`06-audit-log-secret-leakage-cross-user-exposure.md`](security/findings/06-audit-log-secret-leakage-cross-user-exposure.md) (`SV-RT-06`, High)
-
-## UI Screenshots
-
-Automated high-DPI Playwright screenshots of all 15 UI views (Sign In, Register, MFA, Dashboard Overview, Vault Secrets/Versions/Sharing, Encrypted Files, Sessions, Audit Trail, and Admin Panel) are stored in [`docs/screenshots/phase-7/`](docs/screenshots/phase-7/).
+- **Authentication & Identity (`src/auth/`):** Argon2id password hashing (`m=19456`, `t=2`, `p=1`) with constant-path `dummyVerify()`, account lockout, 15-minute access JWTs, rotating SHA-256 refresh tokens with reuse detection, and TOTP MFA (`otplib` + QR enrollment + Argon2id recovery codes).
+- **Gateway, RBAC & Rate Limiting (`src/gateway/`, `src/middleware/`):** `X-Request-Id` tracing, security headers (CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`), `trustProxy: false` default anti-spoofing, per-IP rate limiters, and strict RBAC (`admin`, `manager`, `user`) + ownership/share middleware.
+- **Envelope Encryption (`src/crypto/`):** Unique 256-bit DEKs per secret version and file, AES-256-GCM authenticated encryption with AAD binding (`itemId:vN` / `file:fileId:userId:filename`), and zero-downtime KEK rotation (`POST /api/vault/rotate-keys`).
+- **Encrypted File Vault (`src/routes/files.js`, `src/storage/`):** Streaming AES-256-GCM file encryption into MinIO S3 (with `MemoryStorageClient` fallback), SHA-256 checksum verification, filename sanitization, executable extension blocking, sandboxed downloads, and 50 MB size limits.
+- **Sessions, Audit Chain & Security Report (`src/routes/sessions.js`, `src/audit/`, `src/routes/security-report.js`):** Real-time session revocation (`sessions.is_revoked` & expiry check), recursive Zero-Secret audit scrubbing (`[REDACTED]`), monotonic SHA-256 chain verification (`GET /api/audit/verify`), and live Security Report API (`GET /api/security-report`).
+- **Web UI & Screenshots (`src/public/`, `docs/screenshots/`):** Full SPA featuring Sign In, Register, MFA Setup/Verify, Security Dashboard Overview, Secrets/Versions/Sharing, Encrypted Files, Active Sessions, Audit Trail, Security Report (`docs/screenshots/phase-9/security-report.png`), and Admin Panel (`docs/screenshots/phase-7/`).
 
 ## Security & Contribution Guidelines
 
@@ -49,7 +43,7 @@ Automated high-DPI Playwright screenshots of all 15 UI views (Sign In, Register,
 - **Commit Convention**: Small, atomic commits using Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `security:`).
 - **Branching Workflow**:
   - Feature branches: `phase-N-short-name`
-  - Red Team: `vulnerable` (never merged into `main`)
+  - Red Team: `vulnerable` (`INTENTIONALLY VULNERABLE: DO NOT DEPLOY`, never merged into `main`)
   - Blue Team: `phase-9-hardening` (branched from `main`, one commit per fix referencing finding ID)
 
 ## Getting Started
@@ -74,12 +68,12 @@ git config core.hooksPath .githooks
 cp .env.example .env
 ```
 
-### Available Scripts
+### Verification & Available Scripts
 ```bash
 # Start the server (default http://localhost:3000)
 npm start
 
-# Run the test suite (63 tests across 8 suites)
+# Run the full test suite (70 tests across 8 suites)
 npm test
 
 # Run syntax verification
@@ -88,6 +82,9 @@ npm run lint
 # Run secret scanner
 npm run scan:secrets
 
-# Capture Playwright screenshots into docs/screenshots/phase-7/
+# Run dependency audit
+npm audit
+
+# Capture Playwright UI screenshots
 npm run screenshot
 ```
