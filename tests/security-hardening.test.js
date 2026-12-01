@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const request = require('supertest');
 const { initDatabase, closeDatabase } = require('../src/db/database');
 const { resetRateLimits } = require('../src/gateway/rate-limiter');
-const { resetStorageClient } = require('../src/storage/minio');
+const { MemoryStorageClient } = require('../src/storage/memory-storage');
+const { setStorageClient, resetStorageClient } = require('../src/storage/minio');
 const { createApp } = require('../src/app');
 
 test.beforeEach(async () => {
@@ -11,6 +12,7 @@ test.beforeEach(async () => {
   initDatabase(':memory:');
   await resetRateLimits();
   resetStorageClient();
+  setStorageClient(new MemoryStorageClient());
 });
 
 test.afterEach(() => {
@@ -167,4 +169,50 @@ test('Finding 04 (SV-RT-04): rejects revoked session access JWT immediately on v
 
   assert.equal(replayRes.status, 401);
   assert.equal(replayRes.body.code, 'SESSION_REVOKED');
+});
+
+/* -------------------------------------------------------------------------- */
+/*     Finding 05 (SV-RT-05): Unrestricted Executable Upload & Filename       */
+/* -------------------------------------------------------------------------- */
+
+test('Finding 05 (SV-RT-05): blocks executable uploads (including trailing dot bypass) and sets sandboxed download headers', async () => {
+  const app = createApp({ enableRateLimit: false });
+
+  await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'file05@local.test', password: 'VictimPass1!' })
+    .expect(201);
+  const loginRes = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'file05@local.test', password: 'VictimPass1!' })
+    .expect(200);
+  const token = loginRes.body.accessToken;
+
+  // Executable .sh and trailing-dot bypass .sh. must both be rejected
+  await request(app)
+    .post('/api/files/upload')
+    .set('Authorization', `Bearer ${token}`)
+    .attach('file', Buffer.from('#!/bin/sh\necho pwned\n'), 'evil-payload.sh')
+    .expect(400);
+
+  await request(app)
+    .post('/api/files/upload')
+    .set('Authorization', `Bearer ${token}`)
+    .attach('file', Buffer.from('#!/bin/sh\necho pwned\n'), 'evil-payload.sh.')
+    .expect(400);
+
+  // Safe file with traversal/special chars gets sanitized and served with sandboxed CSP
+  const safeUpload = await request(app)
+    .post('/api/files/upload')
+    .set('Authorization', `Bearer ${token}`)
+    .attach('file', Buffer.from('safe document payload'), '..\\..\\report final.txt')
+    .expect(201);
+  assert.equal(safeUpload.body.file.filename, 'report final.txt');
+
+  const dlRes = await request(app)
+    .get(`/api/files/${safeUpload.body.file.id}/download`)
+    .set('Authorization', `Bearer ${token}`)
+    .expect(200);
+  assert.equal(dlRes.headers['content-disposition'], 'attachment; filename="report%20final.txt"');
+  assert.match(dlRes.headers['content-security-policy'], /sandbox/);
 });
