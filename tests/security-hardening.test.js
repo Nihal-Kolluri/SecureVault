@@ -131,3 +131,40 @@ test('Finding 03 (SV-RT-03): ignores rotating X-Forwarded-For headers by default
   assert.equal(statuses[5], 429);
   assert.equal(statuses[6], 429);
 });
+
+/* -------------------------------------------------------------------------- */
+/*          Finding 04 (SV-RT-04): Revoked Session Access JWT Replay          */
+/* -------------------------------------------------------------------------- */
+
+test('Finding 04 (SV-RT-04): rejects revoked session access JWT immediately on vault endpoints', async () => {
+  const app = createApp({ enableRateLimit: false });
+
+  await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'sess04@local.test', password: 'VictimPass1!' })
+    .expect(201);
+
+  const loginRes = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'sess04@local.test', password: 'VictimPass1!' })
+    .expect(200);
+  const accessToken = loginRes.body.accessToken;
+
+  const sessList = await request(app)
+    .get('/api/sessions')
+    .set('Authorization', `Bearer ${accessToken}`)
+    .expect(200);
+  const currentSid = sessList.body.sessions.find((s) => s.isCurrent).id;
+
+  await request(app)
+    .delete(`/api/sessions/${currentSid}`)
+    .set('Authorization', `Bearer ${accessToken}`)
+    .expect(200);
+
+  const replayRes = await request(app)
+    .get('/api/vault/items')
+    .set('Authorization', `Bearer ${accessToken}`);
+
+  assert.equal(replayRes.status, 401);
+  assert.equal(replayRes.body.code, 'SESSION_REVOKED');
+});
