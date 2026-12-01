@@ -18,8 +18,12 @@ function createGatewayMiddleware(options = {}) {
     req.id = requestId;
     res.setHeader('X-Request-Id', requestId);
 
-    // 2. IP extraction with anti-spoofing
-    req.clientIp = getClientIp(req, options);
+    // 2. IP extraction with strict anti-spoofing (trustProxy defaults to false)
+    const ipOptions = {
+      ...options,
+      trustProxy: options.trustProxy !== undefined ? options.trustProxy : false
+    };
+    req.clientIp = getClientIp(req, ipOptions);
 
     // 3. Security headers (defense in depth)
     res.setHeader('X-Content-Type-Options', 'nosniff');

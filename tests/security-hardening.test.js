@@ -99,3 +99,35 @@ test('Finding 02 (SV-RT-02): blocks self-registration with privileged role mass 
     .set('Authorization', `Bearer ${loginRes.body.accessToken}`);
   assert.equal(adminAttempt.status, 403);
 });
+
+/* -------------------------------------------------------------------------- */
+/*     Finding 03 (SV-RT-03): Rate-Limit Bypass via X-Forwarded-For Spoofing  */
+/* -------------------------------------------------------------------------- */
+
+test('Finding 03 (SV-RT-03): ignores rotating X-Forwarded-For headers by default and enforces 429 rate limit', async () => {
+  const { createRateLimiter } = require('../src/gateway/rate-limiter');
+  const { createGatewayMiddleware } = require('../src/gateway/gateway');
+  const express = require('express');
+
+  const miniApp = express();
+  miniApp.use(createGatewayMiddleware()); // defaults trustProxy = false
+  miniApp.use('/api/auth', createRateLimiter({
+    prefix: 'rl:finding03',
+    limit: 5,
+    windowMs: 60000
+  }));
+  miniApp.post('/api/auth/login', (req, res) => res.status(401).json({ error: 'Invalid credentials' }));
+
+  const statuses = [];
+  for (let i = 1; i <= 7; i++) {
+    const res = await request(miniApp)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', `198.51.100.${i}`)
+      .send({ email: `spray${i}@local.test`, password: 'WrongPass1!' });
+    statuses.push(res.status);
+  }
+
+  assert.deepEqual(statuses.slice(0, 5), [401, 401, 401, 401, 401]);
+  assert.equal(statuses[5], 429);
+  assert.equal(statuses[6], 429);
+});
