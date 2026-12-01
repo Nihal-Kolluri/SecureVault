@@ -24,7 +24,8 @@ const router = express.Router();
 // Configuration limits
 const DEFAULT_MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const BLOCKED_EXTENSIONS = new Set([
-  '.exe', '.bat', '.cmd', '.sh', '.ps1', '.vbs', '.msi', '.dll', '.com', '.scr', '.pif', '.jar'
+  '.exe', '.bat', '.cmd', '.sh', '.ps1', '.vbs', '.msi', '.dll', '.com', '.scr', '.pif', '.jar',
+  '.js', '.mjs', '.cjs', '.html', '.htm', '.svg'
 ]);
 
 /**
@@ -48,20 +49,22 @@ function sanitizeFilename(rawName) {
   if (!rawName || typeof rawName !== 'string') {
     return 'unnamed_file';
   }
-  // Remove null bytes and path traversal
-  const base = path.basename(rawName).replace(/\0/g, '').trim();
-  // Strip non-printable / control characters
-  const clean = base.replace(/[^\x20-\x7E]/g, '_');
+  // Remove null bytes, path traversal (both POSIX and Windows separators), and trailing dots
+  const normalized = rawName.replace(/\0/g, '').replace(/[\\/]+/g, '/');
+  const base = path.posix.basename(normalized).trim().replace(/\.+$/, '');
+  // Strip non-printable, quotes, semicolons, and control characters
+  const clean = base.replace(/[^\x20-\x7E]/g, '_').replace(/["';]/g, '_');
   return clean.slice(0, 255) || 'unnamed_file';
 }
 
 /**
- * Checks if a filename has a disallowed executable extension.
+ * Checks if a filename has a disallowed executable or active-content extension.
  * @param {string} filename
  * @returns {boolean}
  */
 function isDisallowedExtension(filename) {
-  const ext = path.extname(filename).toLowerCase();
+  const cleanName = String(filename || '').trim().replace(/\.+$/, '');
+  const ext = path.extname(cleanName).toLowerCase();
   return BLOCKED_EXTENSIONS.has(ext);
 }
 
@@ -400,9 +403,11 @@ router.get('/:id/download', requireAuth, async (req, res) => {
       expectedChecksum: file.sha256_checksum
     });
 
-    // Set headers
+    // Set hardened download headers
     res.setHeader('Content-Type', file.mime_type || 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(file.filename)}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Content-Length', file.size_bytes);
     res.setHeader('X-Checksum-SHA256', file.sha256_checksum);
     res.setHeader('ETag', `"${file.sha256_checksum}"`);

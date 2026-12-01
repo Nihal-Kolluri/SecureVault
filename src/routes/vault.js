@@ -180,7 +180,17 @@ router.get('/items/:id', requireAuth, requireOwnershipOrShare('read'), (req, res
     });
 
     return res.status(200).json({
-      item: req.item,
+      item: {
+        id: req.item.id,
+        user_id: req.item.user_id,
+        title: req.item.title,
+        category: req.item.category,
+        current_version: req.item.current_version,
+        kek_version: req.item.kek_version,
+        algorithm: req.item.algorithm,
+        created_at: req.item.created_at,
+        updated_at: req.item.updated_at
+      },
       version: targetVersion,
       secret: decryptedSecret,
       access: req.resourceAccess

@@ -30,3 +30,21 @@ Users cannot immediately evict a compromised device or stolen access token. An a
 ## Recommended Remediation
 - Restore the real-time `sessions.is_revoked` check inside `requireAuth` (rejecting revoked sessions with `401 SESSION_REVOKED`).
 - Ensure `tests/sessions-audit.test.js` covers immediate access-JWT invalidation upon `DELETE /api/sessions/:id` and `POST /api/sessions/revoke-others`.
+
+---
+
+## Phase 9 Hardening Verification (Before / After Evidence)
+
+- **Fix Commit:** `security: fix revoked session JWT replay (finding 04)` (`73906c5`)
+- **Regression Test:** `tests/security-hardening.test.js` (`Finding 04 (SV-RT-04)`)
+
+### Before Hardening (`vulnerable` branch)
+```json
+{"revokedSessionId":"bd1e0235-7540-4900-a754-6c2370d369c6","revokeStatus":200,"replayStatus":200,"itemsAccessibleAfterRevoke":1,"exploited":true}
+```
+
+### After Hardening (`phase-9-hardening` branch)
+```json
+{"revokeStatus":200,"replayStatus":401,"code":"SESSION_REVOKED","error":"Session has been revoked. Please sign in again."}
+```
+- Verified `requireAuth` validates session existence, `is_revoked !== 1`, and `expires_at` against the `sessions` table on every request.

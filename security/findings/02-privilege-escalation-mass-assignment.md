@@ -36,3 +36,21 @@ Full administrative takeover of the platform: unauthenticated attackers can self
 ## Recommended Remediation
 - Strip/ignore `role` from `req.body` in `POST /api/auth/register` and enforce `role: 'user'` at registration.
 - Restrict role upgrades strictly to authenticated `admin` callers via `PUT /api/admin/users/:id/role` guarded by `requireRole(ROLES.ADMIN)`.
+
+---
+
+## Phase 9 Hardening Verification (Before / After Evidence)
+
+- **Fix Commit:** `security: fix privilege escalation via role mass assignment (finding 02)` (`9ede3ee`)
+- **Regression Test:** `tests/security-hardening.test.js` (`Finding 02 (SV-RT-02)`)
+
+### Before Hardening (`vulnerable` branch)
+```json
+{"registeredRole":"admin","adminUsersStatus":200,"exposedUsersCount":3,"adminStatsStatus":200,"exploited":true}
+```
+
+### After Hardening (`phase-9-hardening` branch)
+```json
+{"status":403,"error":"Role assignment is prohibited during self-registration."}
+```
+- Confirmed legitimate registrations omit/default `role` to `"user"` and receive `403 Forbidden` when calling `/api/admin/users`.

@@ -40,3 +40,27 @@ Any low-privileged authenticated user can read system-wide audit logs and harves
 - Remove `attemptedPassword` (and all secret/credential fields) from `recordAudit` call sites.
 - Restore Zero-Secret redaction (`[REDACTED]`) in `sanitizeDetails()` in `src/audit/audit-chain.js` for all sensitive key patterns.
 - Enforce `actorId = isAdmin ? (req.query.actorId || null) : req.user.id` in `GET /api/audit` so standard users cannot inspect other users' audit events.
+
+---
+
+## Phase 9 Hardening Verification (Before / After Evidence)
+
+- **Fix Commit:** `security: fix audit log secret leakage and cross-user exposure (finding 06)` (`fd8acc5`)
+- **Regression Test:** `tests/security-hardening.test.js` (`Finding 06 (SV-RT-06)`)
+
+### Before Hardening (`vulnerable` branch)
+```json
+{
+  "auditQueryStatus": 200,
+  "totalLogsVisibleToStandardUser": 11,
+  "victimEmailExposed": true,
+  "leakedPasswordValue": "VictimTypedSecret1!",
+  "exploited": true
+}
+```
+
+### After Hardening (`phase-9-hardening` branch)
+```json
+{"auditQueryStatus":200,"totalLogsVisibleToAttacker":0,"victimLogsExposed":0}
+```
+- Verified `sanitizeDetails()` recursively redacts nested object/array sensitive keys to `[REDACTED]` and `GET /api/audit` restricts non-admin callers to their own `actorId`.
