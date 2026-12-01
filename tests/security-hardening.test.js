@@ -262,3 +262,36 @@ test('Finding 06 (SV-RT-06): recursively redacts audit secrets and isolates non-
 
   assert.equal(auditRes.body.logs.length, 0);
 });
+
+/* -------------------------------------------------------------------------- */
+/*                     Phase 9: Security Report API                           */
+/* -------------------------------------------------------------------------- */
+
+test('Phase 9 Security Report: requires authentication and returns all 6 resolved findings', async () => {
+  const app = createApp({ enableRateLimit: false });
+
+  await request(app).get('/api/security-report').expect(401);
+
+  await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'auditor09@local.test', password: 'AuditorPass1!' })
+    .expect(201);
+  const loginRes = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'auditor09@local.test', password: 'AuditorPass1!' })
+    .expect(200);
+
+  const reportRes = await request(app)
+    .get('/api/security-report')
+    .set('Authorization', `Bearer ${loginRes.body.accessToken}`)
+    .expect(200);
+
+  assert.equal(reportRes.body.posture.score, 100);
+  assert.equal(reportRes.body.posture.status, 'HARDENED');
+  assert.equal(reportRes.body.posture.totalFindings, 6);
+  assert.equal(reportRes.body.posture.resolvedFindings, 6);
+  assert.equal(reportRes.body.posture.openFindings, 0);
+  assert.equal(reportRes.body.controls.auditChainIntact, true);
+  assert.equal(reportRes.body.findings.length, 6);
+  assert.ok(reportRes.body.findings.every((f) => f.hasEvidenceDoc && f.status === 'RESOLVED'));
+});

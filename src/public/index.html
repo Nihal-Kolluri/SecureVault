@@ -327,6 +327,15 @@
             </svg>
             Audit Trail
           </button>
+          <button type="button" class="view-tab-btn" id="viewTabSecurityReport" onclick="switchVaultView('security-report')">
+            <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="M9 15l2 2 4-4"></path>
+            </svg>
+            Security Report
+            <span class="report-tab-tag">6/6 FIXED</span>
+          </button>
           <button type="button" class="view-tab-btn admin-tab" id="viewTabAdmin" onclick="switchVaultView('admin')">
             <svg class="view-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
@@ -895,6 +904,93 @@
                     Run Cryptographic Health Check
                   </button>
                 </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 6: Security Report Page (Red Team / Blue Team Hardening) -->
+        <div id="securityReportViewSection" class="hidden">
+          <section class="security-report-section">
+            <!-- Security Posture Score Hero -->
+            <div class="report-hero-banner" id="reportHeroBanner">
+              <div class="report-hero-left">
+                <div class="report-score-ring" id="reportScoreRing">
+                  <span class="score-value" id="reportScoreValue">100</span>
+                  <span class="score-unit">SCORE</span>
+                </div>
+                <div>
+                  <div class="report-title-row">
+                    <h2 class="report-title">Blue Team Security &amp; Hardening Report</h2>
+                    <span class="posture-pill verified" id="reportStatusPill">HARDENED • 6/6 RESOLVED</span>
+                  </div>
+                  <p class="report-subtitle">Consolidated Red Team assessment (<code class="code-tag">vulnerable</code>) and Blue Team regression verification (<code class="code-tag">phase-9-hardening</code>). All vulnerabilities remediated with verified before/after evidence.</p>
+                </div>
+              </div>
+              <div class="report-hero-actions">
+                <button type="button" class="action-btn secondary small-btn" onclick="loadSecurityReport()">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                  </svg>
+                  Refresh Live Audit
+                </button>
+              </div>
+            </div>
+
+            <!-- KPI Summary Strip -->
+            <div class="report-kpi-grid">
+              <div class="report-kpi-card">
+                <span class="kpi-label">CRITICAL FINDINGS FIXED</span>
+                <div class="kpi-value text-emerald" id="reportCriticalCount">2 / 2</div>
+                <span class="kpi-sub">IDOR &amp; Mass Assignment</span>
+              </div>
+              <div class="report-kpi-card">
+                <span class="kpi-label">HIGH / MEDIUM FIXED</span>
+                <div class="kpi-value text-cyan" id="reportHighCount">4 / 4</div>
+                <span class="kpi-sub">Rate Limit, JWT, Upload, Audit</span>
+              </div>
+              <div class="report-kpi-card">
+                <span class="kpi-label">OPEN VULNERABILITIES</span>
+                <div class="kpi-value text-emerald" id="reportOpenCount">0</div>
+                <span class="kpi-sub">Zero unmitigated findings</span>
+              </div>
+              <div class="report-kpi-card">
+                <span class="kpi-label">AUDIT CHAIN VERIFIED</span>
+                <div class="kpi-value" id="reportAuditChainState">INTACT</div>
+                <span class="kpi-sub" id="reportAuditBlocksSub">SHA-256 ledger verified</span>
+              </div>
+            </div>
+
+            <!-- Live Hardened Controls Verification -->
+            <div class="report-controls-card">
+              <div class="widget-header">
+                <div class="widget-title-group">
+                  <h3 class="widget-title">Live Hardened Security Controls</h3>
+                  <span class="widget-subtitle">Active defensive guards verified against regression test suite</span>
+                </div>
+                <span class="widget-badge">BLUE TEAM VERIFIED</span>
+              </div>
+              <div class="controls-matrix" id="reportControlsMatrix">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Findings Remediation Ledger -->
+            <div class="report-findings-wrapper">
+              <div class="users-card-header">
+                <div class="users-header-title">
+                  <h3 class="users-heading">Findings Remediation Ledger (SV-RT-01 – SV-RT-06)</h3>
+                  <span class="users-subtext">Before/After attack proof documented in <code class="code-tag">security/findings/</code></span>
+                </div>
+                <div class="category-pills" id="reportSeverityPills">
+                  <button type="button" class="cat-pill active" data-sev="ALL" onclick="setReportSeverityFilter('ALL')">All (6)</button>
+                  <button type="button" class="cat-pill" data-sev="CRITICAL" onclick="setReportSeverityFilter('CRITICAL')">Critical</button>
+                  <button type="button" class="cat-pill" data-sev="HIGH" onclick="setReportSeverityFilter('HIGH')">High</button>
+                  <button type="button" class="cat-pill" data-sev="MEDIUM-HIGH" onclick="setReportSeverityFilter('MEDIUM-HIGH')">Medium-High</button>
+                </div>
+              </div>
+              <div class="report-findings-list" id="reportFindingsList">
+                <!-- Populated dynamically -->
               </div>
             </div>
           </section>

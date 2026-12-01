@@ -9,6 +9,7 @@ const filesRouter = require('./routes/files');
 const adminRouter = require('./routes/admin');
 const sessionsRouter = require('./routes/sessions');
 const auditRouter = require('./routes/audit');
+const securityReportRouter = require('./routes/security-report');
 const { getVaultStatus } = require('./status');
 
 /**
@@ -46,6 +47,7 @@ function createApp(options = {}) {
     app.use('/api/admin', apiRateLimiter, adminRouter);
     app.use('/api/sessions', apiRateLimiter, sessionsRouter);
     app.use('/api/audit', apiRateLimiter, auditRouter);
+    app.use('/api/security-report', apiRateLimiter, securityReportRouter);
   } else {
     app.use('/api/auth', authRouter);
     app.use('/api/vault', vaultRouter);
@@ -53,6 +55,7 @@ function createApp(options = {}) {
     app.use('/api/admin', adminRouter);
     app.use('/api/sessions', sessionsRouter);
     app.use('/api/audit', auditRouter);
+    app.use('/api/security-report', securityReportRouter);
   }
 
   // 6. Frontend fallback handler
