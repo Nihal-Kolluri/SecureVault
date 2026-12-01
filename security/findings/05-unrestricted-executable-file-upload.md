@@ -36,3 +36,27 @@ Allows storage and distribution of dangerous executable payloads (`.sh`, `.exe`,
 ## Recommended Remediation
 - Enforce `sanitizeFilename(rawFilename)` (stripping path components, null bytes, and control characters) and `isDisallowedExtension(filename)` (returning `400 Bad Request` for blocked executable extensions) on `POST /api/files/upload`.
 - URL-encode `file.filename` via `encodeURIComponent(file.filename)` in `Content-Disposition` on `GET /api/files/:id/download`.
+
+---
+
+## Phase 9 Hardening Verification (Before / After Evidence)
+
+- **Fix Commit:** `security: fix unrestricted executable file upload and filename reflection (finding 05)` (`ed66922`)
+- **Regression Test:** `tests/security-hardening.test.js` (`Finding 05 (SV-RT-05)`)
+
+### Before Hardening (`vulnerable` branch)
+```json
+{
+  "uploadStatus": 201,
+  "storedFilename": "evil-payload.sh",
+  "downloadStatus": 200,
+  "contentDisposition": "attachment; filename=\"evil-payload.sh\"",
+  "exploited": true
+}
+```
+
+### After Hardening (`phase-9-hardening` branch)
+```json
+{"uploadStatus":400,"error":"Executable files with extension '.sh' are disallowed for security."}
+```
+- Verified trailing-dot bypasses (`evil-payload.sh.`) are rejected (`400`), traversal characters/quotes are stripped, and downloads include `Content-Security-Policy: default-src 'none'; sandbox`, `X-Content-Type-Options: nosniff`, and URL-encoded `Content-Disposition`.

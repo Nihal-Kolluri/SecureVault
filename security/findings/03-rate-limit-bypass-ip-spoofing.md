@@ -38,3 +38,42 @@ Enables high-speed password spraying, credential stuffing, and API exhaustion at
 ## Recommended Remediation
 - Default `trustProxy` to `false` in `createGatewayMiddleware` and `getClientIp` so `X-Forwarded-For` is ignored unless explicitly enabled with a trusted proxy allowlist.
 - When deployed behind a reverse proxy or load balancer, configure `trustProxy` to an explicit list of trusted proxy IPs and walk `X-Forwarded-For` right-to-left.
+
+---
+
+## Phase 9 Hardening Verification (Before / After Evidence)
+
+- **Fix Commit:** `security: fix rate-limit bypass via X-Forwarded-For spoofing (finding 03)` (`51e87a1`)
+- **Regression Test:** `tests/security-hardening.test.js` (`Finding 03 (SV-RT-03)`)
+
+### Before Hardening (`vulnerable` branch)
+```json
+{
+  "authLimitConfigured": 5,
+  "attemptsSent": 10,
+  "hit429": false,
+  "sampleHeaders": [
+    {"attempt": 1, "spoofedIp": "198.51.100.1", "status": 401, "remaining": "4"},
+    {"attempt": 2, "spoofedIp": "198.51.100.2", "status": 401, "remaining": "4"},
+    {"attempt": 3, "spoofedIp": "198.51.100.3", "status": 401, "remaining": "4"}
+  ],
+  "exploited": true
+}
+```
+
+### After Hardening (`phase-9-hardening` branch)
+```json
+{
+  "authLimitConfigured": 5,
+  "hit429": true,
+  "attempts": [
+    {"attempt": 1, "spoofedIp": "198.51.100.1", "status": 401, "remaining": "4"},
+    {"attempt": 2, "spoofedIp": "198.51.100.2", "status": 401, "remaining": "3"},
+    {"attempt": 3, "spoofedIp": "198.51.100.3", "status": 401, "remaining": "2"},
+    {"attempt": 4, "spoofedIp": "198.51.100.4", "status": 401, "remaining": "1"},
+    {"attempt": 5, "spoofedIp": "198.51.100.5", "status": 401, "remaining": "0"},
+    {"attempt": 6, "spoofedIp": "198.51.100.6", "status": 429, "remaining": "0"},
+    {"attempt": 7, "spoofedIp": "198.51.100.7", "status": 429, "remaining": "0"}
+  ]
+}
+```

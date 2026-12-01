@@ -34,3 +34,21 @@ Complete cross-tenant confidentiality breach: any authenticated user can read an
 ## Recommended Remediation
 - Reinstate `requireOwnershipOrShare('read')` middleware on `GET /api/vault/items/:id` (and enforce ownership/share checks across all item, version, and file endpoints).
 - Verify automated authorization tests (`tests/rbac.test.js` and `tests/vault-encryption.test.js`) fail on `403 Forbidden` for unauthorized users.
+
+---
+
+## Phase 9 Hardening Verification (Before / After Evidence)
+
+- **Fix Commit:** `security: fix broken object-level authorization IDOR (finding 01)` (`a0148e7`)
+- **Regression Test:** `tests/security-hardening.test.js` (`Finding 01 (SV-RT-01)`)
+
+### Before Hardening (`vulnerable` branch)
+```json
+{"status":200,"leakedTitle":"Prod Stripe Key","leakedSecret":"VaultSecret99!","exploited":true}
+```
+
+### After Hardening (`phase-9-hardening` branch)
+```json
+{"status":403,"error":"Access denied: You do not have permission to access this resource."}
+```
+- Verified owner reads also strip internal `encrypted_dek`, `dek_iv`, `dek_tag`, `ciphertext`, `iv`, and `tag` envelope blobs from `item` metadata.
