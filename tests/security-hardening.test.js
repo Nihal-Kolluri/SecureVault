@@ -216,3 +216,49 @@ test('Finding 05 (SV-RT-05): blocks executable uploads (including trailing dot b
   assert.equal(dlRes.headers['content-disposition'], 'attachment; filename="report%20final.txt"');
   assert.match(dlRes.headers['content-security-policy'], /sandbox/);
 });
+
+/* -------------------------------------------------------------------------- */
+/*     Finding 06 (SV-RT-06): Audit Log Secret Leakage & Cross-User Exposure  */
+/* -------------------------------------------------------------------------- */
+
+test('Finding 06 (SV-RT-06): recursively redacts audit secrets and isolates non-admin GET /api/audit', async () => {
+  const { sanitizeDetails } = require('../src/audit/audit-chain');
+  const scrubbed = JSON.parse(sanitizeDetails({
+    error: 'Failed',
+    nested: { attemptedPassword: 'SecretValue1!', apiKey: 'Key123!' },
+    list: [{ recoveryCode: 'ABCD-1234' }]
+  }));
+  assert.equal(scrubbed.nested.attemptedPassword, '[REDACTED]');
+  assert.equal(scrubbed.nested.apiKey, '[REDACTED]');
+  assert.equal(scrubbed.list[0].recoveryCode, '[REDACTED]');
+
+  const app = createApp({ enableRateLimit: false });
+  const victimReg = await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'victim06@local.test', password: 'VictimPass1!' })
+    .expect(201);
+  const victimId = victimReg.body.user.id;
+
+  // Trigger a failed login for victim
+  await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'victim06@local.test', password: 'WrongTypedPwd1!' })
+    .expect(401);
+
+  // Attacker standard user cannot query victim's audit records even via ?actorId=
+  await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'attacker06@local.test', password: 'Attacker1!' })
+    .expect(201);
+  const attackerLogin = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'attacker06@local.test', password: 'Attacker1!' })
+    .expect(200);
+
+  const auditRes = await request(app)
+    .get(`/api/audit?action=AUTH_LOGIN_FAILED&actorId=${victimId}`)
+    .set('Authorization', `Bearer ${attackerLogin.body.accessToken}`)
+    .expect(200);
+
+  assert.equal(auditRes.body.logs.length, 0);
+});

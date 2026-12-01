@@ -73,8 +73,43 @@ function calculateEntryHash({
   return crypto.createHash('sha256').update(payload, 'utf8').digest('hex');
 }
 
+const SENSITIVE_KEYS = [
+  'password',
+  'secret',
+  'token',
+  'refreshtoken',
+  'accesstoken',
+  'recoverycode',
+  'code',
+  'mfasecret',
+  'key',
+  'dek',
+  'kek',
+  'credential'
+];
+
+function scrubSensitiveValue(value, depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubSensitiveValue(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    for (const k of Object.keys(value)) {
+      const lower = k.toLowerCase();
+      if (SENSITIVE_KEYS.some((s) => lower.includes(s))) {
+        out[k] = '[REDACTED]';
+      } else {
+        out[k] = scrubSensitiveValue(value[k], depth + 1);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 /**
- * Sanitizes details metadata ensuring ZERO plaintext secrets, tokens, or passwords are logged.
+ * Sanitizes details metadata recursively ensuring ZERO plaintext secrets, tokens, or passwords are logged.
  * @param {object|string} details
  * @returns {string}
  */
@@ -88,28 +123,7 @@ function sanitizeDetails(details) {
     }
   }
 
-  const sanitized = { ...details };
-  const sensitiveKeys = [
-    'password',
-    'secret',
-    'token',
-    'refreshToken',
-    'accessToken',
-    'recoveryCode',
-    'code',
-    'mfaSecret',
-    'key',
-    'dek',
-    'kek'
-  ];
-
-  for (const k of Object.keys(sanitized)) {
-    const lower = k.toLowerCase();
-    if (sensitiveKeys.some((s) => lower.includes(s))) {
-      sanitized[k] = '[REDACTED]';
-    }
-  }
-
+  const sanitized = scrubSensitiveValue(details);
   return JSON.stringify(sanitized);
 }
 
