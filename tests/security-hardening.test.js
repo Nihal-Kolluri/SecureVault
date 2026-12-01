@@ -1,0 +1,69 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const request = require('supertest');
+const { initDatabase, closeDatabase } = require('../src/db/database');
+const { resetRateLimits } = require('../src/gateway/rate-limiter');
+const { resetStorageClient } = require('../src/storage/minio');
+const { createApp } = require('../src/app');
+
+test.beforeEach(async () => {
+  closeDatabase();
+  initDatabase(':memory:');
+  await resetRateLimits();
+  resetStorageClient();
+});
+
+test.afterEach(() => {
+  closeDatabase();
+});
+
+/* -------------------------------------------------------------------------- */
+/*       Finding 01 (SV-RT-01): Broken Object-Level Authorization (IDOR)      */
+/* -------------------------------------------------------------------------- */
+
+test('Finding 01 (SV-RT-01): blocks cross-user IDOR on GET /api/vault/items/:id and strips wrapped DEK fields', async () => {
+  const app = createApp({ enableRateLimit: false });
+
+  await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'victim01@local.test', password: 'VictimPass1!' })
+    .expect(201);
+  const victimLogin = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'victim01@local.test', password: 'VictimPass1!' })
+    .expect(200);
+
+  const createRes = await request(app)
+    .post('/api/vault/items')
+    .set('Authorization', `Bearer ${victimLogin.body.accessToken}`)
+    .send({ title: 'Prod Stripe Key', category: 'api_key', secret: 'VaultSecret99!' })
+    .expect(201);
+  const victimItemId = createRes.body.item.id;
+
+  // Owner read succeeds and does NOT expose raw encrypted_dek/ciphertext envelope internals
+  const ownerRead = await request(app)
+    .get(`/api/vault/items/${victimItemId}`)
+    .set('Authorization', `Bearer ${victimLogin.body.accessToken}`)
+    .expect(200);
+  assert.equal(ownerRead.body.secret, 'VaultSecret99!');
+  assert.equal(ownerRead.body.item.encrypted_dek, undefined);
+  assert.equal(ownerRead.body.item.ciphertext, undefined);
+
+  // Unrelated attacker cannot read victim's item
+  await request(app)
+    .post('/api/auth/register')
+    .send({ email: 'attacker01@local.test', password: 'Attacker1!' })
+    .expect(201);
+  const attackerLogin = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'attacker01@local.test', password: 'Attacker1!' })
+    .expect(200);
+
+  const idorAttempt = await request(app)
+    .get(`/api/vault/items/${victimItemId}`)
+    .set('Authorization', `Bearer ${attackerLogin.body.accessToken}`);
+
+  assert.equal(idorAttempt.status, 403);
+  assert.equal(idorAttempt.body.secret, undefined);
+  assert.match(idorAttempt.body.error, /Access denied/i);
+});

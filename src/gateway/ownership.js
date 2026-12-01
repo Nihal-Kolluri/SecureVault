@@ -21,9 +21,9 @@ function requireOwnershipOrShare(requiredPermission = 'read', idParam = 'id') {
     }
 
     const itemId = req.params[idParam];
-    if (!itemId) {
+    if (!itemId || typeof itemId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(itemId)) {
       return res.status(400).json({
-        error: 'Resource identifier is required.'
+        error: 'Valid resource identifier is required.'
       });
     }
 
