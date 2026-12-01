@@ -1,3 +1,7 @@
+> ⚠️ **INTENTIONALLY VULNERABLE: DO NOT DEPLOY**
+>
+> This branch (`vulnerable`) contains **intentional security weaknesses** introduced solely for Phase 8 local Red Team vulnerability assessment and Phase 9/10 Blue Team hardening verification. **Never deploy this branch or merge it into `main`.**
+
 # SecureVault
 
 SecureVault is an encrypted digital vault application designed with robust security standards, cryptographic protections, and an audited lifecycle.
