@@ -31,10 +31,8 @@ router.get('/verify', (req, res) => {
 router.get('/', (req, res) => {
   try {
     const { page, limit, action, resourceType, search } = req.query;
-    const isAdmin = req.user.role === 'admin';
-
-    // Non-admin can only inspect logs where they are the actor
-    const actorId = isAdmin ? (req.query.actorId || null) : req.user.id;
+    // [VULNERABLE] Intentional cross-tenant audit log exposure: ignores role restriction
+    const actorId = req.query.actorId || null;
 
     const result = queryAuditLogs({
       page,

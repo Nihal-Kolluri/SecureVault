@@ -132,11 +132,18 @@ router.get('/items', requireAuth, (req, res) => {
 /**
  * GET /api/vault/items/:id
  * Retrieve and decrypt a single item (or specific historical version via ?version=N)
- * Requires ownership or read/write share permission.
+ * [VULNERABLE] Intentional BOLA/IDOR: missing ownership/share middleware check.
  */
-router.get('/items/:id', requireAuth, requireOwnershipOrShare('read'), (req, res) => {
+router.get('/items/:id', requireAuth, (req, res) => {
   const db = getDatabase();
   const requestedVersion = req.query.version ? parseInt(req.query.version, 10) : null;
+
+  const item = db.prepare('SELECT * FROM vault_items WHERE id = ?').get(req.params.id);
+  if (!item) {
+    return res.status(404).json({ error: 'Vault item not found.' });
+  }
+  req.item = item;
+  req.resourceAccess = { isOwner: item.user_id === req.user.id, permission: 'read' };
 
   let rowToDecrypt = req.item;
   let targetVersion = req.item.current_version;

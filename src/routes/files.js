@@ -111,18 +111,10 @@ router.post('/upload', requireAuth, (req, res) => {
     }
     fileHandled = true;
 
+    // [VULNERABLE] Intentional unrestricted upload & path traversal: skips sanitizeFilename and extension checks
     const rawFilename = info.filename || 'unnamed_file';
-    const filename = sanitizeFilename(rawFilename);
+    const filename = rawFilename;
     const mimeType = info.mimeType || 'application/octet-stream';
-
-    // Extension validation
-    if (isDisallowedExtension(filename)) {
-      uploadAborted = true;
-      fileStream.resume();
-      return res.status(400).json({
-        error: `Executable files with extension '${path.extname(filename)}' are disallowed for security.`
-      });
-    }
 
     const fileId = crypto.randomUUID();
     const userId = req.user.id;
@@ -402,7 +394,8 @@ router.get('/:id/download', requireAuth, async (req, res) => {
 
     // Set headers
     res.setHeader('Content-Type', file.mime_type || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(file.filename)}"`);
+    // [VULNERABLE] Raw unsanitized filename reflected in Content-Disposition
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
     res.setHeader('Content-Length', file.size_bytes);
     res.setHeader('X-Checksum-SHA256', file.sha256_checksum);
     res.setHeader('ETag', `"${file.sha256_checksum}"`);

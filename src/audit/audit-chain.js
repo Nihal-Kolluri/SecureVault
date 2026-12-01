@@ -81,36 +81,10 @@ function calculateEntryHash({
 function sanitizeDetails(details) {
   if (!details) return '';
   if (typeof details === 'string') {
-    try {
-      details = JSON.parse(details);
-    } catch {
-      return details.slice(0, 2048);
-    }
+    return details;
   }
-
-  const sanitized = { ...details };
-  const sensitiveKeys = [
-    'password',
-    'secret',
-    'token',
-    'refreshToken',
-    'accessToken',
-    'recoveryCode',
-    'code',
-    'mfaSecret',
-    'key',
-    'dek',
-    'kek'
-  ];
-
-  for (const k of Object.keys(sanitized)) {
-    const lower = k.toLowerCase();
-    if (sensitiveKeys.some((s) => lower.includes(s))) {
-      sanitized[k] = '[REDACTED]';
-    }
-  }
-
-  return JSON.stringify(sanitized);
+  // [VULNERABLE] Intentional Zero-Secret scrubbing bypass: logs raw details without redaction
+  return JSON.stringify(details);
 }
 
 /**

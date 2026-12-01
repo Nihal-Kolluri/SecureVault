@@ -38,18 +38,7 @@ function requireAuth(req, res, next) {
       sessionId: payload.sid || null
     };
 
-    if (req.user.sessionId) {
-      const { getDatabase } = require('../db/database');
-      const db = getDatabase();
-      const sess = db.prepare('SELECT is_revoked FROM sessions WHERE id = ?').get(req.user.sessionId);
-      if (sess && sess.is_revoked === 1) {
-        return res.status(401).json({
-          error: 'Session has been revoked. Please sign in again.',
-          code: 'SESSION_REVOKED'
-        });
-      }
-    }
-
+    // [VULNERABLE] Intentional broken session revocation: skips sessions.is_revoked check on access JWT
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {

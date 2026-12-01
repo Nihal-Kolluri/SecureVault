@@ -48,8 +48,9 @@ function clearAuthCookies(res) {
  */
 router.post('/register', async (req, res) => {
   try {
-    const { email, password } = req.body || {};
-    const user = await registerUser({ email, password });
+    // [VULNERABLE] Intentional Mass Assignment: accepts client-supplied role directly
+    const { email, password, role } = req.body || {};
+    const user = await registerUser({ email, password, role });
 
     return res.status(201).json({
       message: 'Account created successfully. You can now sign in.',
@@ -96,7 +97,11 @@ router.post('/login', async (req, res) => {
       req,
       actorEmail: (req.body && req.body.email) || null,
       resourceType: 'auth',
-      details: { error: err.message || 'Invalid email or password.' }
+      // [VULNERABLE] Intentional secret leakage in audit payload
+      details: {
+        error: err.message || 'Invalid email or password.',
+        attemptedPassword: (req.body && req.body.password) || null
+      }
     });
 
     return res.status(err.statusCode || 401).json({
